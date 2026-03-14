@@ -1,9 +1,11 @@
 package com.example.examplemod.common.combat;
 
+import com.example.examplemod.Determinant;
 import com.example.examplemod.entity.vfx.DeathRefusalVfxEntity;
 import com.example.examplemod.network.ModNetworking;
 import com.example.examplemod.registry.ModEntities;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -13,8 +15,8 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
-import com.example.examplemod.Determinant;
 
+import java.util.UUID;
 
 @Mod.EventBusSubscriber(modid = Determinant.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class DeathRefusalHandler {
@@ -26,6 +28,11 @@ public final class DeathRefusalHandler {
     private static final String TAG_AFTER_APPLIED = "death_refusal_after_applied";
     private static final String TAG_LEAK = "death_refusal_leak_active";
     private static final String TAG_VFX_ID = "death_refusal_vfx_id";
+    private static final String TAG_VFX_UUID = "death_refusal_vfx_uuid";
+    private static final String TAG_LOOK_LOCK = "death_refusal_look_lock";
+    private static final String TAG_IMPLODE_BOOM = "death_refusal_implode_boom";
+    private static final String SUB_1 = "dr_sub_1";
+    private static final String SUB_2 = "dr_sub_2";
 
     public static final int EXPLOSION_DELAY = 360;
     public static final int CUTSCENE_DURATION = EXPLOSION_DELAY + 60;
@@ -33,18 +40,17 @@ public final class DeathRefusalHandler {
 
     public static final int ULT_TICKS = 20 * 120;
     public static final int AFTER_TICKS = 20 * 45;
-    public static final int IMPLODE_TICK = EXPLOSION_DELAY - 24; // 1.2 seconds before boom
-    public static final int IMPLODE_TO_BOOM = 18; // ticks between implosion and explosion
-
+    public static final int IMPLODE_TICK = EXPLOSION_DELAY - 24;
+    public static final int IMPLODE_TO_BOOM = 18;
 
     private DeathRefusalHandler() {}
 
     @SubscribeEvent
     public static void onDeath(LivingDeathEvent event) {
+        if (event.isCanceled()) return;
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
 
         CompoundTag tag = player.getPersistentData();
-
         if (tag.getBoolean(TAG_USED)) return;
         if (PlayerLVHandler.getLV(player) < 10) return;
 
@@ -60,80 +66,142 @@ public final class DeathRefusalHandler {
         tag.putBoolean(TAG_AFTER_APPLIED, false);
         tag.putBoolean(TAG_LEAK, true);
 
-        // Spawn VFX entity (server-side, synced)
         DeathRefusalVfxEntity vfx = new DeathRefusalVfxEntity(ModEntities.DEATH_REFUSAL_VFX.get(), player.level());
         vfx.setPos(player.getX(), player.getY() + 0.9, player.getZ());
         player.level().addFreshEntity(vfx);
         tag.putInt(TAG_VFX_ID, vfx.getId());
+        tag.putUUID(TAG_VFX_UUID, vfx.getUUID());
 
-        // Cutscene locks
         ModNetworking.sendCinematicInputLock(player, CUTSCENE_DURATION);
         ModNetworking.sendForceLook(player, true, player.getYRot(), player.getXRot());
-        player.getPersistentData().putInt("death_refusal_look_lock", CUTSCENE_DURATION);
+        tag.putInt(TAG_LOOK_LOCK, CUTSCENE_DURATION);
         ModNetworking.sendCinematicBars(player, CUTSCENE_DURATION);
         ModNetworking.sendCutscene(player, "death_refusal", CUTSCENE_DURATION);
         ModNetworking.sendCinematicSubtitle(player, " ", 1, 10);
 
-        // Protection
         player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, CUTSCENE_DURATION, 4, false, false));
         player.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, CUTSCENE_DURATION, 0, false, false));
         player.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 30, 0, false, false));
 
-        player.getPersistentData().putInt("death_refusal_look_lock", CUTSCENE_DURATION);
-
-
         player.level().playSound(null, player.blockPosition(), SoundEvents.WITHER_SPAWN, SoundSource.PLAYERS, 1.0f, 0.6f);
     }
 
-    public static int getVfxId(ServerPlayer p) {
-        return p.getPersistentData().getInt(TAG_VFX_ID);
+    public static int getVfxId(ServerPlayer player) {
+        return player.getPersistentData().getInt(TAG_VFX_ID);
     }
 
-    public static void clearVfxId(ServerPlayer p) {
-        p.getPersistentData().remove(TAG_VFX_ID);
+    public static void clearVfxId(ServerPlayer player) {
+        player.getPersistentData().remove(TAG_VFX_ID);
+        player.getPersistentData().remove(TAG_VFX_UUID);
     }
 
-    public static boolean isLeakActive(ServerPlayer p) {
-        return p.getPersistentData().getBoolean(TAG_LEAK);
+    public static DeathRefusalVfxEntity getVfxEntity(ServerPlayer player) {
+        CompoundTag data = player.getPersistentData();
+        MinecraftServer server = player.getServer();
+
+        if (data.hasUUID(TAG_VFX_UUID) && server != null) {
+            UUID uuid = data.getUUID(TAG_VFX_UUID);
+            for (ServerLevel level : server.getAllLevels()) {
+                if (level.getEntity(uuid) instanceof DeathRefusalVfxEntity vfx) {
+                    if (data.getInt(TAG_VFX_ID) != vfx.getId()) {
+                        data.putInt(TAG_VFX_ID, vfx.getId());
+                    }
+                    return vfx;
+                }
+            }
+            data.remove(TAG_VFX_UUID);
+        }
+
+        int legacyId = data.getInt(TAG_VFX_ID);
+        if (legacyId > 0 && player.level().getEntity(legacyId) instanceof DeathRefusalVfxEntity vfx) {
+            data.putUUID(TAG_VFX_UUID, vfx.getUUID());
+            return vfx;
+        }
+
+        clearVfxId(player);
+        return null;
     }
 
-    public static void setLeakActive(ServerPlayer p, boolean v) {
-        p.getPersistentData().putBoolean(TAG_LEAK, v);
+    public static void discardTrackedVfx(ServerPlayer player) {
+        DeathRefusalVfxEntity vfx = getVfxEntity(player);
+        if (vfx != null && !vfx.isRemoved()) {
+            vfx.discard();
+        }
+        clearVfxId(player);
     }
 
-    public static int getDelay(ServerPlayer p) {
-        return p.getPersistentData().getInt(TAG_DELAY);
+    public static boolean hasRuntimeState(ServerPlayer player) {
+        CompoundTag data = player.getPersistentData();
+        return data.contains(TAG_DELAY)
+                || data.contains(TAG_ULT)
+                || data.contains(TAG_AFTER)
+                || data.getBoolean(TAG_LEAK)
+                || data.contains(TAG_LOOK_LOCK)
+                || data.contains(TAG_IMPLODE_BOOM)
+                || data.contains(TAG_VFX_ID)
+                || data.contains(TAG_VFX_UUID);
     }
 
-    public static void setDelay(ServerPlayer p, int v) {
-        if (v <= 0) p.getPersistentData().remove(TAG_DELAY);
-        else p.getPersistentData().putInt(TAG_DELAY, v);
+    public static void clearRuntimeState(ServerPlayer player, boolean keepUsedFlag) {
+        discardTrackedVfx(player);
+
+        CompoundTag data = player.getPersistentData();
+        if (!keepUsedFlag) {
+            data.remove(TAG_USED);
+        }
+
+        data.remove(TAG_DELAY);
+        data.remove(TAG_ULT);
+        data.remove(TAG_AFTER);
+        data.remove(TAG_AFTER_APPLIED);
+        data.remove(TAG_LEAK);
+        data.remove(TAG_LOOK_LOCK);
+        data.remove(TAG_IMPLODE_BOOM);
+        data.remove(SUB_1);
+        data.remove(SUB_2);
     }
 
-    public static int getUlt(ServerPlayer p) {
-        return p.getPersistentData().getInt(TAG_ULT);
+    public static boolean isLeakActive(ServerPlayer player) {
+        return player.getPersistentData().getBoolean(TAG_LEAK);
     }
 
-    public static void setUlt(ServerPlayer p, int v) {
-        if (v <= 0) p.getPersistentData().remove(TAG_ULT);
-        else p.getPersistentData().putInt(TAG_ULT, v);
+    public static void setLeakActive(ServerPlayer player, boolean value) {
+        player.getPersistentData().putBoolean(TAG_LEAK, value);
     }
 
-    public static int getAfter(ServerPlayer p) {
-        return p.getPersistentData().getInt(TAG_AFTER);
+    public static int getDelay(ServerPlayer player) {
+        return player.getPersistentData().getInt(TAG_DELAY);
     }
 
-    public static void setAfter(ServerPlayer p, int v) {
-        if (v <= 0) p.getPersistentData().remove(TAG_AFTER);
-        else p.getPersistentData().putInt(TAG_AFTER, v);
+    public static void setDelay(ServerPlayer player, int value) {
+        if (value <= 0) player.getPersistentData().remove(TAG_DELAY);
+        else player.getPersistentData().putInt(TAG_DELAY, value);
     }
 
-    public static boolean isAfterApplied(ServerPlayer p) {
-        return p.getPersistentData().getBoolean(TAG_AFTER_APPLIED);
+    public static int getUlt(ServerPlayer player) {
+        return player.getPersistentData().getInt(TAG_ULT);
     }
 
-    public static void markAfterApplied(ServerPlayer p) {
-        p.getPersistentData().putBoolean(TAG_AFTER_APPLIED, true);
+    public static void setUlt(ServerPlayer player, int value) {
+        if (value <= 0) player.getPersistentData().remove(TAG_ULT);
+        else player.getPersistentData().putInt(TAG_ULT, value);
+    }
+
+    public static int getAfter(ServerPlayer player) {
+        return player.getPersistentData().getInt(TAG_AFTER);
+    }
+
+    public static void setAfter(ServerPlayer player, int value) {
+        if (value <= 0) player.getPersistentData().remove(TAG_AFTER);
+        else player.getPersistentData().putInt(TAG_AFTER, value);
+    }
+
+    public static boolean isAfterApplied(ServerPlayer player) {
+        return player.getPersistentData().getBoolean(TAG_AFTER_APPLIED);
+    }
+
+    public static void markAfterApplied(ServerPlayer player) {
+        player.getPersistentData().putBoolean(TAG_AFTER_APPLIED, true);
     }
 
     public static void triggerExplosion(ServerPlayer player) {

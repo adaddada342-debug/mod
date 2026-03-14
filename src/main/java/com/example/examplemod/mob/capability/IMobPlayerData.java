@@ -1,5 +1,6 @@
 package com.example.examplemod.mob.capability;
 
+import com.example.examplemod.mob.quality.MobQualityPreset;
 import net.minecraft.nbt.CompoundTag;
 
 public interface IMobPlayerData {
@@ -15,6 +16,14 @@ public interface IMobPlayerData {
     MobPowerMode getMode();
 
     void setMode(MobPowerMode mode);
+
+    MobQualityPreset getQualityPreset();
+
+    void setQualityPreset(MobQualityPreset preset);
+
+    boolean hasReceivedGuideBook();
+
+    void setReceivedGuideBook(boolean receivedGuideBook);
 
     void copyPersistentFrom(IMobPlayerData other);
 

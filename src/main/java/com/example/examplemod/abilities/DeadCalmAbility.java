@@ -27,7 +27,6 @@ public final class DeadCalmAbility {
     public static void start(ServerLevel level, ServerPlayer player, double radius, int durationTicks) {
         CompoundTag data = player.getPersistentData();
 
-        // gather targets once
         AABB box = player.getBoundingBox().inflate(radius, 6, radius);
         List<LivingEntity> found = level.getEntitiesOfClass(
                 LivingEntity.class,
@@ -35,7 +34,6 @@ public final class DeadCalmAbility {
                 e -> e.isAlive() && e != player
         );
 
-        // cap targets (lag safety)
         int cap = Math.min(18, found.size());
         List<UUID> uuids = new ArrayList<>(cap);
         for (int i = 0; i < cap; i++) uuids.add(found.get(i).getUUID());
@@ -49,7 +47,6 @@ public final class DeadCalmAbility {
                 SoundEvents.WITHER_SPAWN, SoundSource.PLAYERS, 0.6f, 1.8f);
     }
 
-    /** @return true if still running */
     public static boolean tick(ServerLevel level, ServerPlayer player) {
         CompoundTag data = player.getPersistentData();
         if (!data.getBoolean(DEAD_CALM_ACTIVE)) return false;
@@ -67,30 +64,29 @@ public final class DeadCalmAbility {
             return false;
         }
 
-        // advance step now (even if target is invalid, we move on)
         UUID id = targets.get(step);
         data.putInt(DEAD_CALM_STEP, step + 1);
 
         LivingEntity target = findLivingByUUIDFast(level, id);
         if (target == null || !target.isAlive()) return true;
 
-        // teleport behind target
         Vec3 back = target.position().subtract(target.getLookAngle().normalize().scale(1.2));
         AbilityUtil.forceTeleport(level, player, back.x, target.getY(), back.z);
 
-        // hit
         DamageSource src = level.damageSources().playerAttack(player);
         target.hurt(src, 10.0f);
-
         target.push(0, 0.2, 0);
 
         level.playSound(null, target.getX(), target.getY(), target.getZ(),
                 SoundEvents.PLAYER_ATTACK_STRONG, SoundSource.PLAYERS, 0.5f, 1.6f);
 
-        // subtle server-side hint particles (optional, safe)
         AbilityUtil.spawnDeadCalmHintParticles(level, player);
-
         return true;
+    }
+
+    public static void forceStop(ServerLevel level, ServerPlayer player) {
+        if (!player.getPersistentData().getBoolean(DEAD_CALM_ACTIVE)) return;
+        stop(level, player);
     }
 
     private static void stop(ServerLevel level, ServerPlayer player) {
@@ -120,8 +116,10 @@ public final class DeadCalmAbility {
         if (!(tag instanceof ListTag list)) return out;
 
         for (int i = 0; i < list.size(); i++) {
-            try { out.add(NbtUtils.loadUUID(list.get(i))); }
-            catch (Exception ignored) {}
+            try {
+                out.add(NbtUtils.loadUUID(list.get(i)));
+            } catch (Exception ignored) {
+            }
         }
         return out;
     }

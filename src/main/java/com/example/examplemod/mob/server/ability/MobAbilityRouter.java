@@ -5,6 +5,8 @@ import com.example.examplemod.mob.ability.MobAbilityType;
 import com.example.examplemod.mob.capability.IMobPlayerData;
 import com.example.examplemod.mob.capability.MobPowerMode;
 import com.example.examplemod.mob.server.MobStateAccess;
+import com.example.examplemod.mob.server.MobSurvivalProgressionService;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -18,6 +20,7 @@ import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -142,15 +145,23 @@ public final class MobAbilityRouter {
 
     private static void handleRequest(ServerPlayer player, IMobPlayerData data, MobAbilityType abilityType) {
         if (!data.isMobActive()) {
+            sendActionbar(player, "Psychic pressure is dormant. Danger, damage, and power use will raise your %." );
             return;
         }
-        if (!isUnlocked(data, abilityType)) {
+
+        int effectivePercent = getEffectivePercent(data);
+        if (!abilityType.isUnlockedAt(effectivePercent)) {
+            sendActionbar(player, abilityType.getDisplayName() + " unlocks at " + abilityType.getRequiredPercent() + "%.");
             return;
         }
 
         OwnerState state = OWNER_STATES.computeIfAbsent(player.getUUID(), ignored -> new OwnerState());
-        boolean bypassCooldown = abilityType == MobAbilityType.TERRAIN_UPLIFT && MobTerrainUpliftAbility.hasHeldMass(player);
-        if (!bypassCooldown && state.getCooldown(abilityType) > 0) {
+        boolean hadHeldMass = abilityType == MobAbilityType.TERRAIN_UPLIFT && MobTerrainUpliftAbility.hasHeldMass(player);
+        boolean hadGrabTargets = state.grabState != null && !state.grabState.targets.isEmpty();
+        int cooldown = state.getCooldown(abilityType);
+        boolean bypassCooldown = abilityType == MobAbilityType.TERRAIN_UPLIFT && hadHeldMass;
+        if (!bypassCooldown && cooldown > 0) {
+            sendActionbar(player, abilityType.getDisplayName() + " is recovering for " + formatCooldown(cooldown) + ".");
             return;
         }
 
@@ -164,6 +175,7 @@ public final class MobAbilityRouter {
         };
 
         if (!executed) {
+            sendActionbar(player, getFailureMessage(abilityType, state));
             if (state.isEmpty()) {
                 OWNER_STATES.remove(player.getUUID());
             }
@@ -174,18 +186,40 @@ public final class MobAbilityRouter {
                 ? MobTerrainUpliftAbility.getCooldownTicks(data, bypassCooldown)
                 : getCooldownTicks(abilityType, data);
         state.setCooldown(abilityType, cooldownTicks);
+        MobSurvivalProgressionService.onAbilityUsed(player, data, abilityType);
+
+        if (abilityType == MobAbilityType.TERRAIN_UPLIFT && !hadHeldMass && MobTerrainUpliftAbility.hasHeldMass(player)) {
+            sendActionbar(player, "Terrain suspended. Press G again to launch it.");
+        } else if (abilityType == MobAbilityType.TELEKINETIC_GRAB && !hadGrabTargets && state.grabState != null && !state.grabState.targets.isEmpty()) {
+            sendActionbar(player, "Target seized. Press G again to throw, or look down to slam.");
+        }
+
         Determinant.LOGGER.debug("Mob ability {} executed by {}", abilityType.name(), player.getScoreboardName());
     }
 
-    private static boolean isUnlocked(IMobPlayerData data, MobAbilityType abilityType) {
-        int percent = getEffectivePercent(data);
+    private static void sendActionbar(ServerPlayer player, String text) {
+        player.displayClientMessage(Component.literal(text), true);
+    }
+
+    private static String formatCooldown(int ticks) {
+        if (ticks <= 20) {
+            return ticks + " ticks";
+        }
+        return String.format(Locale.ROOT, "%.1fs", ticks / 20.0D);
+    }
+
+    private static String getFailureMessage(MobAbilityType abilityType, OwnerState state) {
         return switch (abilityType) {
-            case TELEKINETIC_GRAB -> percent >= 20;
-            case PSYCHIC_CRUSH -> percent >= 20;
-            case TERRAIN_UPLIFT -> true;
-            case REPULSION_WAVE -> percent >= 20;
-            case PSYCHIC_IMPLOSION -> percent >= 60;
-            case PSYCHIC_BARRAGE -> percent >= 40;
+            case TELEKINETIC_GRAB -> "No valid target in front of you to seize.";
+            case PSYCHIC_CRUSH -> "Nothing close enough is under enough pressure to crush.";
+            case TERRAIN_UPLIFT -> "No stable terrain in view can be torn free right now.";
+            case REPULSION_WAVE -> "Nothing nearby is resisting you enough to repel.";
+            case PSYCHIC_IMPLOSION -> state.implosionState != null
+                    ? "Psychic Implosion is already active."
+                    : "Space will not collapse there yet.";
+            case PSYCHIC_BARRAGE -> state.barrageState != null
+                    ? "Psychic Barrage is already underway."
+                    : "No target is lined up for a barrage.";
         };
     }
 
@@ -281,4 +315,3 @@ public final class MobAbilityRouter {
         }
     }
 }
-

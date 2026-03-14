@@ -3,6 +3,7 @@ package com.example.examplemod.network;
 import com.example.examplemod.Determinant;
 import com.example.examplemod.mob.audio.MobAudioCue;
 import com.example.examplemod.mob.capability.MobPowerMode;
+import com.example.examplemod.mob.quality.MobQualityPreset;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -176,9 +177,9 @@ public class ModNetworking {
                 new CinematicSubtitleS2CPacket(text, ticksPerChar, durationTicks));
     }
 
-    public static void sendMobState(ServerPlayer player, boolean mobActive, int percent, MobPowerMode mode) {
+    public static void sendMobState(ServerPlayer player, boolean mobActive, int percent, MobPowerMode mode, MobQualityPreset qualityPreset) {
         CHANNEL.send(PacketDistributor.PLAYER.with(() -> player),
-                new MobStateS2CPacket(mobActive, percent, mode));
+                new MobStateS2CPacket(mobActive, percent, mode, qualityPreset));
     }
 
     public static void sendMobHundredBurst(ServerPlayer player, int durationTicks) {

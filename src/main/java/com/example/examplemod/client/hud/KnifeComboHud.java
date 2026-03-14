@@ -6,6 +6,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderGuiOverlayEvent;
+import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
@@ -19,7 +20,13 @@ public final class KnifeComboHud {
 
     public static void show(int comboStep) {
         step = comboStep;
-        showTicks = 10; // half a second at 20 TPS
+        showTicks = 10; // 10 game ticks ~= 0.5s at 20 TPS
+    }
+
+    @SubscribeEvent
+    public static void onClientTick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) return;
+        if (showTicks > 0) showTicks--;
     }
 
     @SubscribeEvent
@@ -30,15 +37,11 @@ public final class KnifeComboHud {
         if (mc.player == null) return;
 
         GuiGraphics gg = event.getGuiGraphics();
-
-        // Count down once per render tick is fine for a simple pop
-        showTicks--;
-
         int w = mc.getWindow().getGuiScaledWidth();
         int h = mc.getWindow().getGuiScaledHeight();
 
         String txt = String.valueOf(step);
-        int scale = 4; // BIG
+        int scale = 4;
 
         gg.pose().pushPose();
         gg.pose().translate(w / 2f, h / 2f - 20, 0);

@@ -28,13 +28,14 @@ public final class MobStateAccess {
     public static void sync(ServerPlayer player) {
         get(player).ifPresent(data -> {
             data.clearDirty();
-            ModNetworking.sendMobState(player, data.isMobActive(), data.getPercent(), data.getMode());
+            ModNetworking.sendMobState(player, data.isMobActive(), data.getPercent(), data.getMode(), data.getQualityPreset());
             Determinant.LOGGER.debug(
-                    "Synced Mob state to {}: active={}, percent={}, mode={}",
+                    "Synced Mob state to {}: active={}, percent={}, mode={}, quality={}",
                     player.getScoreboardName(),
                     data.isMobActive(),
                     data.getPercent(),
-                    data.getMode().getSerializedName()
+                    data.getMode().getSerializedName(),
+                    data.getQualityPreset().getSerializedName()
             );
         });
     }

@@ -25,7 +25,13 @@ public class CutsceneS2CPacket {
     }
 
     public static void handle(CutsceneS2CPacket msg, Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> CutsceneManager.start(msg.id, msg.durationTicks));
+        ctx.get().enqueueWork(() -> {
+            if (msg.durationTicks <= 0 || msg.id == null || msg.id.isEmpty()) {
+                CutsceneManager.stop();
+            } else {
+                CutsceneManager.start(msg.id, msg.durationTicks);
+            }
+        });
         ctx.get().setPacketHandled(true);
     }
 }

@@ -14,8 +14,7 @@ import net.minecraftforge.fml.common.Mod;
 public final class RefusalExplosionTicker {
 
     private static final String TAG_LOOK_LOCK = "death_refusal_look_lock";
-
-    // One-shot subtitle flags
+    private static final String TAG_IMPLODE_BOOM = "death_refusal_implode_boom";
     private static final String SUB_1 = "dr_sub_1";
     private static final String SUB_2 = "dr_sub_2";
 
@@ -27,7 +26,6 @@ public final class RefusalExplosionTicker {
         if (!(event.player instanceof ServerPlayer player)) return;
         if (!(player.level() instanceof ServerLevel level)) return;
 
-        // ===== Look lock countdown (prevents softlock) =====
         int lookLock = player.getPersistentData().getInt(TAG_LOOK_LOCK);
         if (lookLock > 0) {
             lookLock--;
@@ -39,68 +37,44 @@ public final class RefusalExplosionTicker {
             }
         }
 
-        // ===== Refusal delay phase =====
         int delay = DeathRefusalHandler.getDelay(player);
         if (delay > 0) {
             delay--;
 
             int t = DeathRefusalHandler.EXPLOSION_DELAY - delay;
-
-            // Shorter, refusal-only subtitles (NOT Special Hell)
-            // Tune these timings freely; these are tight and match a shorter cutscene.
-            fireSubtitleOnce(player, t, 4,  SUB_1, "No.", 1, 20);
+            fireSubtitleOnce(player, t, 4, SUB_1, "No.", 1, 20);
             fireSubtitleOnce(player, t, 14, SUB_2, "I refuse.", 1, 35);
-
-            // If you want the cutscene to be shorter than before, also reduce EXPLOSION_DELAY
-            // in DeathRefusalHandler, but this works even if you don’t.
 
             if (delay <= 0) {
                 DeathRefusalHandler.setDelay(player, 0);
-
-                // Start boom countdown (implosion -> boom)
-                player.getPersistentData().putInt("death_refusal_implode_boom", DeathRefusalHandler.IMPLODE_TO_BOOM);
-
+                player.getPersistentData().putInt(TAG_IMPLODE_BOOM, DeathRefusalHandler.IMPLODE_TO_BOOM);
             } else {
                 DeathRefusalHandler.setDelay(player, delay);
             }
             return;
         }
 
-        // ===== Boom countdown phase =====
-        int boom = player.getPersistentData().getInt("death_refusal_implode_boom");
+        int boom = player.getPersistentData().getInt(TAG_IMPLODE_BOOM);
         if (boom > 0) {
             boom--;
 
             if (boom == 0) {
-                player.getPersistentData().remove("death_refusal_implode_boom");
-
-                // Clear subtitle flags so next refusal shows them again
+                player.getPersistentData().remove(TAG_IMPLODE_BOOM);
                 clearSubtitleFlags(player);
 
-                // Unlock camera immediately at the boom (cuts the post-subtitle dead time)
                 ModNetworking.sendForceLook(player, false, 0f, 0f);
                 player.getPersistentData().remove(TAG_LOOK_LOCK);
 
-                // Your real explosion logic (sphere + beam etc.)
                 DeathRefusalHandler.triggerExplosion(player);
-
-                // Start spotlight shockwave
                 startShockwaveVfxEntity(player);
-
-                // Impact frame synced
                 ModNetworking.sendImpactFxToTracking(level, player.position(), 1.35f, 12, 6);
-
-                // NOW stabilize/shrink the core VFX entity (after the big moment)
-                // This prevents the sphere/beam being tiny during the actual explosion.
                 stabilizeVfxEntity(player);
-
             } else {
-                player.getPersistentData().putInt("death_refusal_implode_boom", boom);
+                player.getPersistentData().putInt(TAG_IMPLODE_BOOM, boom);
             }
             return;
         }
 
-        // ===== After phase (unchanged) =====
         int after = DeathRefusalHandler.getAfter(player);
         if (after > 0) {
             after--;
@@ -126,29 +100,9 @@ public final class RefusalExplosionTicker {
         player.getPersistentData().remove(SUB_2);
     }
 
-    private static void triggerSecondExplosionIfReady(ServerPlayer player, ServerLevel level) {
-        int id = DeathRefusalHandler.getVfxId(player);
-        if (id <= 0) return;
-
-        var e = player.level().getEntity(id);
-        if (!(e instanceof DeathRefusalVfxEntity vfx)) return;
-
-        if (vfx.consumeReadyForSecondBoom()) {
-            vfx.startShockwave();
-            ModNetworking.sendImpactFxToTracking(level, player.position(), 1.6f, 14, 7);
-
-            // Optional: if your second explosion should do the actual damage:
-            // DeathRefusalHandler.triggerExplosion(player);
-        }
-    }
-
-
     private static void stabilizeVfxEntity(ServerPlayer player) {
-        int id = DeathRefusalHandler.getVfxId(player);
-        if (id <= 0) return;
-
-        var e = player.level().getEntity(id);
-        if (e instanceof DeathRefusalVfxEntity vfx) {
+        DeathRefusalVfxEntity vfx = DeathRefusalHandler.getVfxEntity(player);
+        if (vfx != null) {
             vfx.stabilize();
         } else {
             DeathRefusalHandler.clearVfxId(player);
@@ -156,11 +110,8 @@ public final class RefusalExplosionTicker {
     }
 
     private static void startShockwaveVfxEntity(ServerPlayer player) {
-        int id = DeathRefusalHandler.getVfxId(player);
-        if (id <= 0) return;
-
-        var e = player.level().getEntity(id);
-        if (e instanceof DeathRefusalVfxEntity vfx) {
+        DeathRefusalVfxEntity vfx = DeathRefusalHandler.getVfxEntity(player);
+        if (vfx != null) {
             vfx.startShockwave();
         } else {
             DeathRefusalHandler.clearVfxId(player);

@@ -1,22 +1,17 @@
 package com.example.examplemod.client.hud;
 
-import com.example.examplemod.Determinant;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.client.gui.overlay.ForgeGui;
 
 public final class ImpactFlashOverlay {
 
-    private static final ResourceLocation TEX =
-            new ResourceLocation(Determinant.MODID, "textures/gui/impact_flash.png");
-
     private ImpactFlashOverlay() {}
 
     /**
-     * Forge GUI overlay render hook
-     * Signature MUST be (ForgeGui, GuiGraphics, float)
+     * Forge GUI overlay render hook.
+     * Draws a simple full-screen flash so the effect does not depend on any external texture asset.
      */
     public static void render(ForgeGui gui, GuiGraphics gfx, float partialTick) {
         float alpha = ImpactFlashController.getAlpha();
@@ -25,14 +20,12 @@ public final class ImpactFlashOverlay {
         Minecraft mc = Minecraft.getInstance();
         int w = mc.getWindow().getGuiScaledWidth();
         int h = mc.getWindow().getGuiScaledHeight();
+        int a = Math.max(0, Math.min(255, (int) (alpha * 255.0f)));
+        int color = (a << 24) | 0x00FFFFFF;
 
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
-
-        gfx.setColor(1f, 1f, 1f, alpha);
-        gfx.blit(TEX, 0, 0, 0, 0, w, h, w, h);
-        gfx.setColor(1f, 1f, 1f, 1f);
-
+        gfx.fill(0, 0, w, h, color);
         RenderSystem.disableBlend();
     }
 }

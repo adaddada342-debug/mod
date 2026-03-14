@@ -21,7 +21,6 @@ public class AbilityHandler {
 
     private static final String TAG_SOUL_COOLDOWN = "determinant_soul_cooldown";
 
-    // === RED ONLY PARTICLES ===
     private static final DustParticleOptions RED_CORE =
             new DustParticleOptions(new Vector3f(0.85f, 0.05f, 0.05f), 1.7f);
 
@@ -47,11 +46,9 @@ public class AbilityHandler {
         Level lvl = player.level();
         if (!(lvl instanceof ServerLevel level)) return;
 
-        // Only main hand interactions
-        if (event instanceof PlayerInteractEvent.RightClickBlock b && b.getHand() != net.minecraft.world.InteractionHand.MAIN_HAND) return;
-        if (event instanceof PlayerInteractEvent.RightClickEmpty e && e.getHand() != net.minecraft.world.InteractionHand.MAIN_HAND) return;
+        if (event instanceof PlayerInteractEvent.RightClickBlock blockEvent && blockEvent.getHand() != net.minecraft.world.InteractionHand.MAIN_HAND) return;
+        if (event instanceof PlayerInteractEvent.RightClickEmpty emptyEvent && emptyEvent.getHand() != net.minecraft.world.InteractionHand.MAIN_HAND) return;
 
-        // Require sneaking + empty main hand
         if (!player.isShiftKeyDown()) return;
         if (!player.getMainHandItem().isEmpty()) return;
 
@@ -89,7 +86,6 @@ public class AbilityHandler {
         }
 
         DamageSource source = level.damageSources().playerAttack(player);
-
         List<LivingEntity> targets = level.getEntitiesOfClass(
                 LivingEntity.class,
                 player.getBoundingBox().inflate(radius),
@@ -116,18 +112,14 @@ public class AbilityHandler {
                     SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 0.7f, 0.6f);
         }
 
-        // === Replace SOUL_FIRE_FLAME with RED dust ===
-        // Main burst (red-only)
-        int mainCount = 40;
         level.sendParticles(
                 RED_FLASH,
                 player.getX(), player.getY() + 1.0, player.getZ(),
-                mainCount,
+                40,
                 radius / 3.0, 0.4, radius / 3.0,
                 0.02
         );
 
-        // Add a darker core layer so it looks “void-ish” but still red-only
         level.sendParticles(
                 RED_CORE,
                 player.getX(), player.getY() + 1.0, player.getZ(),
@@ -137,7 +129,6 @@ public class AbilityHandler {
         );
 
         if (tier3) {
-            // Red ring (still red-only)
             double ringRadius = radius + 1.0;
             int segments = 32;
 
@@ -154,7 +145,6 @@ public class AbilityHandler {
                         0.00
                 );
 
-                // occasional brighter spark on the ring
                 if (level.random.nextFloat() < 0.20f) {
                     level.sendParticles(
                             RED_FLASH,
@@ -167,7 +157,6 @@ public class AbilityHandler {
             }
         }
 
-        // Prevent normal right-click behaviour from also happening
         event.setCanceled(true);
     }
 }

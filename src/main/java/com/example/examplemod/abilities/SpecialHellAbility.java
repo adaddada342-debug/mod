@@ -416,6 +416,32 @@ public class SpecialHellAbility {
         }
     }
 
+    public static void forceCleanup(ServerLevel level, ServerPlayer caster) {
+        CompoundTag data = caster.getPersistentData();
+        boolean hadState = data.getBoolean(HELL_ACTIVE)
+                || data.hasUUID(HELL_ZONE_UUID)
+                || data.contains(HELL_STEP)
+                || data.contains(HELL_END_TICK)
+                || data.contains(HELL_CX)
+                || data.contains(HELL_CY)
+                || data.contains(HELL_CZ)
+                || data.contains(HELL_PINNED_UUID)
+                || data.getBoolean(HELL_LOCK_ACTIVE)
+                || data.getBoolean(HELL_IMMUNE);
+        if (!hadState) return;
+
+        UUID zoneId = data.hasUUID(HELL_ZONE_UUID) ? data.getUUID(HELL_ZONE_UUID) : null;
+        stop(level, caster);
+
+        if (zoneId != null && level.getServer() != null) {
+            for (ServerLevel otherLevel : level.getServer().getAllLevels()) {
+                Entity e = otherLevel.getEntity(zoneId);
+                if (e instanceof SpecialHellZoneEntity zone && !zone.isRemoved()) {
+                    zone.discard();
+                }
+            }
+        }
+    }
     private static void stop(ServerLevel level, ServerPlayer caster) {
         CompoundTag data = caster.getPersistentData();
 
@@ -962,3 +988,4 @@ public class SpecialHellAbility {
         return v;
     }
 }
+

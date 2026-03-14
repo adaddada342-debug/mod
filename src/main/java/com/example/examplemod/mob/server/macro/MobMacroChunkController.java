@@ -5,6 +5,7 @@ import com.example.examplemod.mob.capability.IMobPlayerData;
 import com.example.examplemod.mob.capability.MobPowerMode;
 import com.example.examplemod.mob.entity.MobMacroChunkEntity;
 import com.example.examplemod.mob.server.MobPsychicFieldService;
+import com.example.examplemod.mob.server.MobPsychicTuning;
 import com.example.examplemod.mob.server.ability.MobAbilityRouter;
 import com.example.examplemod.mob.server.audio.MobAudioSyncController;
 import com.example.examplemod.mob.server.debris.MobDebrisController;
@@ -150,7 +151,9 @@ public final class MobMacroChunkController {
 
     private static void tickQuestionCatastrophe(ServerPlayer player, IMobPlayerData data, OwnerState state) {
         long gameTime = player.level().getGameTime();
-        int desiredActive = Math.min(MAX_ACTIVE_MACRO_CHUNKS, 1 + Mth.floor(MobAbilityRouter.getPowerScale(data) * 3.0D));
+        int desiredActiveBase = 1 + Mth.floor(MobAbilityRouter.getPowerScale(data) * 3.0D);
+        int desiredActive = Math.min(MAX_ACTIVE_MACRO_CHUNKS,
+                data.getQualityPreset().profile().scaleCount(desiredActiveBase, 1, MAX_ACTIVE_MACRO_CHUNKS));
 
         if (gameTime >= state.nextQuestionSpawnGameTime && state.chunks.size() < desiredActive) {
             boolean lifted = liftChunk(player, data, true, state);
@@ -166,7 +169,6 @@ public final class MobMacroChunkController {
             }
         }
     }
-
     private static boolean liftChunk(ServerPlayer player, IMobPlayerData data, boolean autonomous, OwnerState state) {
         SampleProfile profile = getProfile(data, autonomous);
         MassSample sample = collectMassSample(player, data, profile, autonomous);
@@ -236,7 +238,7 @@ public final class MobMacroChunkController {
                                                 SampleProfile profile, boolean autonomous) {
         ServerLevel level = player.serverLevel();
         Vec3 targetPoint = autonomous ? getAutonomousTargetPoint(player, data, profile.range) : getAimedTargetPoint(player, profile.range);
-        BlockPos anchor = findAnchorPosition(level, player, targetPoint);
+        BlockPos anchor = findAnchorPosition(level, player, targetPoint, autonomous);
         if (anchor == null) {
             return null;
         }
@@ -244,6 +246,10 @@ public final class MobMacroChunkController {
         List<BlockPos> candidates = collectCandidates(anchor, profile);
         LinkedHashMap<BlockPos, BlockState> selected = new LinkedHashMap<>();
         for (BlockPos pos : candidates) {
+            if (autonomous && isWithinAutonomousProtectedRadius(player, pos)) {
+                continue;
+            }
+
             BlockState state = level.getBlockState(pos);
             if (!isSafeLiftBlock(level, pos, state, player)) {
                 continue;
@@ -309,17 +315,21 @@ public final class MobMacroChunkController {
             return target.position();
         }
         double angle = player.getRandom().nextDouble() * (Math.PI * 2.0D);
-        double radius = 5.0D + player.getRandom().nextDouble() * Math.max(2.0D, range * 0.45D);
+        double minRadius = MobPsychicTuning.QUESTION_TERRAIN_PROTECTED_RADIUS + 1.0D;
+        double radius = minRadius + player.getRandom().nextDouble() * Math.max(2.0D, range * 0.45D);
         return player.position().add(Math.cos(angle) * radius, 0.0D, Math.sin(angle) * radius);
     }
 
-    private static BlockPos findAnchorPosition(ServerLevel level, ServerPlayer player, Vec3 targetPoint) {
+    private static BlockPos findAnchorPosition(ServerLevel level, ServerPlayer player, Vec3 targetPoint, boolean autonomous) {
         BlockPos center = BlockPos.containing(targetPoint);
         for (int horizontal = 0; horizontal <= 2; horizontal++) {
             for (int dy = 3; dy >= -4; dy--) {
                 for (int dx = -horizontal; dx <= horizontal; dx++) {
                     for (int dz = -horizontal; dz <= horizontal; dz++) {
                         BlockPos pos = center.offset(dx, dy, dz);
+                        if (autonomous && isWithinAutonomousProtectedRadius(player, pos)) {
+                            continue;
+                        }
                         BlockState state = level.getBlockState(pos);
                         if (isSafeLiftBlock(level, pos, state, player)) {
                             return pos;
@@ -426,6 +436,13 @@ public final class MobMacroChunkController {
         return targets.isEmpty() ? null : targets.get(0);
     }
 
+    private static boolean isWithinAutonomousProtectedRadius(ServerPlayer player, BlockPos pos) {
+        Vec3 center = Vec3.atCenterOf(pos);
+        double dx = center.x - player.getX();
+        double dz = center.z - player.getZ();
+        return ((dx * dx) + (dz * dz)) < MobPsychicTuning.QUESTION_TERRAIN_PROTECTED_RADIUS_SQ;
+    }
+
     private static void reconcileState(OwnerState state) {
         state.chunks.removeIf(chunk -> chunk == null || chunk.isRemoved());
     }
@@ -482,11 +499,13 @@ public final class MobMacroChunkController {
     }
 
     private static long getQuestionSpawnCadence(IMobPlayerData data) {
-        return Math.max(8L, 22L - Math.round(MobAbilityRouter.getPowerScale(data) * 10.0D));
+        long base = Math.max(8L, 22L - Math.round(MobAbilityRouter.getPowerScale(data) * 10.0D));
+        return data.getQualityPreset().profile().scaleCadence(base, 6L);
     }
 
     private static long getQuestionLaunchCadence(IMobPlayerData data) {
-        return Math.max(6L, 18L - Math.round(MobAbilityRouter.getPowerScale(data) * 8.0D));
+        long base = Math.max(6L, 18L - Math.round(MobAbilityRouter.getPowerScale(data) * 8.0D));
+        return data.getQualityPreset().profile().scaleCadence(base, 5L);
     }
 
     private static int getImpactFragmentCount(MobMacroChunkEntity chunk) {
@@ -575,17 +594,22 @@ public final class MobMacroChunkController {
     }
 
     private static SampleProfile getProfile(IMobPlayerData data, boolean autonomous) {
+        var quality = data.getQualityPreset().profile();
         double scale = MobAbilityRouter.getPowerScale(data);
         double nonlinear = Math.pow(scale, 1.85D);
         int halfHorizontal = 1 + Mth.floor((float) (1.0D + (nonlinear * 5.5D) + (Math.pow(scale, 3.0D) * 3.5D)));
         int halfHeight = 1 + Mth.floor((float) (1.0D + (Math.pow(scale, 1.55D) * 3.0D) + (Math.pow(scale, 2.5D) * 2.5D)));
+        double massScale = Math.max(0.60D, quality.macroMassScale());
+        halfHorizontal = Math.max(1, (int) Math.round(halfHorizontal * Math.sqrt(massScale)));
+        halfHeight = Math.max(1, (int) Math.round(halfHeight * Math.sqrt(massScale)));
         if (autonomous) {
             halfHorizontal += 2;
             halfHeight += 1;
         }
 
-        int maxBlocks = Math.min(MAX_CANDIDATE_BLOCKS,
+        int baseMaxBlocks = Math.min(MAX_CANDIDATE_BLOCKS,
                 (2 * halfHorizontal + 1) * (2 * halfHorizontal + 1) * (2 * halfHeight + 1));
+        int maxBlocks = quality.scaleMacroMass(baseMaxBlocks, 16, MAX_CANDIDATE_BLOCKS);
         int minBlocks = Math.max(4, Math.min(maxBlocks, Mth.floor(maxBlocks * (autonomous ? 0.12F : 0.16F))));
         double range = 5.5D + (Math.pow(scale, 0.80D) * 18.0D) + (autonomous ? 6.0D : 0.0D);
         double holdDistance = 3.4D + (Math.pow(scale, 0.75D) * 4.0D);

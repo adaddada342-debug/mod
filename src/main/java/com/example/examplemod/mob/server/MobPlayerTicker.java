@@ -33,6 +33,8 @@ public final class MobPlayerTicker {
     }
 
     private static void tickActivePlayer(ServerPlayer player, IMobPlayerData data) {
+        MobSurvivalProgressionService.tick(player, data);
+
         if (!data.isMobActive()) {
             MobTransformationController.cleanupForOwner(player);
             MobAbilityRouter.cleanupForOwner(player);
@@ -50,4 +52,3 @@ public final class MobPlayerTicker {
         MobAudioSyncController.tick(player, data);
     }
 }
-

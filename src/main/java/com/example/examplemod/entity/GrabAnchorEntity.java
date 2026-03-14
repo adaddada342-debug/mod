@@ -1,5 +1,6 @@
 package com.example.examplemod.entity;
 
+import com.example.examplemod.common.combat.UndertaleRuntimeCleanup;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
@@ -67,24 +68,18 @@ public class GrabAnchorEntity extends Entity {
         Vec3 handPos = computeLeftHandPos(owner);
         this.setPos(handPos.x, handPos.y, handPos.z);
 
-        // --- HELD VFX (server-side so everyone sees) ---
         if (!level().isClientSide && this.isVehicle() && this.getFirstPassenger() != null) {
             Entity passenger = this.getFirstPassenger();
 
-            Vec3 a = this.position(); // anchor ("hand") pos
-            Vec3 b = passenger.position().add(0, passenger.getBbHeight() * 0.6, 0); // chest pos
+            Vec3 a = this.position();
+            Vec3 b = passenger.position().add(0, passenger.getBbHeight() * 0.6, 0);
 
             ServerLevel sl = (ServerLevel) level();
-
-            // small swirl at the hand
             sl.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, a.x, a.y, a.z,
                     2, 0.05, 0.05, 0.05, 0.01);
-
-            // small swirl at the target chest
             sl.sendParticles(ParticleTypes.SMOKE, b.x, b.y, b.z,
                     1, 0.08, 0.08, 0.08, 0.002);
 
-            // tether line: a few particles along the segment
             Vec3 d = b.subtract(a);
             int steps = 4;
             for (int i = 1; i <= steps; i++) {
@@ -95,13 +90,25 @@ public class GrabAnchorEntity extends Entity {
             }
         }
 
-
-        // keep stable
         this.setYRot(owner.getYRot());
         this.setXRot(owner.getXRot());
     }
 
-    /** Rough “left hand” position based on view direction (good enough for a grab illusion). */
+    @Override
+    public void remove(RemovalReason reason) {
+        if (!level().isClientSide) {
+            cleanupPassenger();
+        }
+        super.remove(reason);
+    }
+
+    private void cleanupPassenger() {
+        Entity passenger = getFirstPassenger();
+        if (passenger == null) return;
+
+        UndertaleRuntimeCleanup.releaseGrabbed(passenger);
+    }
+
     private static Vec3 computeLeftHandPos(Player owner) {
         Vec3 eye = owner.getEyePosition();
         Vec3 look = owner.getLookAngle().normalize();
@@ -110,7 +117,6 @@ public class GrabAnchorEntity extends Entity {
         Vec3 right = look.cross(up).normalize();
         Vec3 left = right.scale(-1.0);
 
-        // Tune these if needed
         double forward = 0.60;
         double leftOffset = 0.40;
         double down = 0.45;

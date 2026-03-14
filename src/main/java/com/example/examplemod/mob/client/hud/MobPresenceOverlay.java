@@ -8,7 +8,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.util.Mth;
 import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
 import net.minecraftforge.common.util.LazyOptional;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -231,13 +230,16 @@ public final class MobPresenceOverlay {
         if (!data.isMobActive()) {
             return 0.0F;
         }
+
+        float base;
         if (data.getMode() == MobPowerMode.QUESTION) {
-            return 1.0F;
+            base = 1.0F;
+        } else if (data.getMode() == MobPowerMode.HUNDRED) {
+            base = 0.92F;
+        } else {
+            base = Mth.clamp((data.getPercent() - 4.0F) / 96.0F, 0.0F, 0.86F);
         }
-        if (data.getMode() == MobPowerMode.HUNDRED) {
-            return 0.92F;
-        }
-        return Mth.clamp((data.getPercent() - 4.0F) / 96.0F, 0.0F, 0.86F);
+        return data.getQualityPreset().profile().scaleOverlay(base);
     }
 
     private static void reset() {
@@ -250,19 +252,5 @@ public final class MobPresenceOverlay {
         pulseTotalTicks = 0;
         previousPressure = 0.0F;
         pressure = 0.0F;
-    }
-
-    @Mod.EventBusSubscriber(modid = Determinant.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
-    public static final class Registration {
-
-        private Registration() {}
-
-        @SubscribeEvent
-        public static void registerOverlays(RegisterGuiOverlaysEvent event) {
-            event.registerAboveAll("mob_presence",
-                    (gui, guiGraphics, partialTick, screenWidth, screenHeight) ->
-                            MobPresenceOverlay.render(guiGraphics, partialTick, screenWidth, screenHeight)
-            );
-        }
     }
 }

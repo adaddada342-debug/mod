@@ -5,6 +5,7 @@ import com.example.examplemod.abilities.KnifeFinishers;
 import com.example.examplemod.abilities.SpecialHellAbility;
 import com.example.examplemod.common.combat.DeterminantIFrames;
 import com.example.examplemod.common.combat.ImpactFlashRules;
+import com.example.examplemod.common.combat.UndertaleRuntimeCleanup;
 import com.example.examplemod.entity.VoidRingEntity;
 import com.example.examplemod.network.KnifeSlashComboS2CPacket;
 import com.example.examplemod.network.ModNetworking;
@@ -259,7 +260,7 @@ public class RealKnifeItem extends SwordItem implements GeoItem {
         boolean holdingThis = selected || player.getOffhandItem() == stack;
         if (!holdingThis) return;
 
-        int lv = player.getPersistentData().getInt(TAG_LV);
+        int lv = (int) Math.max(0, Math.round((player.getMaxHealth() - 20.0D) / 2.0D));
         if (lv < 10) return;
 
         double x = player.getX();
@@ -368,6 +369,7 @@ public class RealKnifeItem extends SwordItem implements GeoItem {
                     sLevel.addFreshEntity(anchor);
 
                     target.stopRiding();
+                    UndertaleRuntimeCleanup.markGrabbed(target);
                     target.setNoGravity(true);
                     target.startRiding(anchor, true);
 
@@ -705,3 +707,6 @@ public class RealKnifeItem extends SwordItem implements GeoItem {
                 SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 1.0f, 0.7f);
     }
 }
+
+
+

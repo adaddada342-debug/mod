@@ -1,5 +1,6 @@
 package com.example.examplemod.network;
 
+import com.example.examplemod.common.combat.PlayerLVHandler;
 import com.example.examplemod.common.item.RealKnifeItem;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -13,7 +14,6 @@ public class CycleKnifeAbilityC2SPacket {
     public CycleKnifeAbilityC2SPacket() {}
 
     public static void encode(CycleKnifeAbilityC2SPacket msg, net.minecraft.network.FriendlyByteBuf buf) {
-        // no payload
     }
 
     public static CycleKnifeAbilityC2SPacket decode(net.minecraft.network.FriendlyByteBuf buf) {
@@ -23,12 +23,11 @@ public class CycleKnifeAbilityC2SPacket {
     public static void handle(CycleKnifeAbilityC2SPacket msg, Supplier<NetworkEvent.Context> ctx) {
         NetworkEvent.Context context = ctx.get();
         context.enqueueWork(() -> {
-            ServerPlayer p = context.getSender();
-            if (p == null) return;
+            ServerPlayer player = context.getSender();
+            if (player == null) return;
 
-            var data = p.getPersistentData();
-            int lv = data.getInt(RealKnifeItem.TAG_LV);
-
+            var data = player.getPersistentData();
+            int lv = PlayerLVHandler.getLV(player);
             int maxUnlocked = getMaxUnlockedAbility(lv);
             if (maxUnlocked < 0) return;
 
@@ -39,14 +38,11 @@ public class CycleKnifeAbilityC2SPacket {
             if (next > maxUnlocked) next = 0;
 
             data.putInt(RealKnifeItem.TAG_SELECTED_ABILITY, next);
+            RealKnifeItem.showAbilityActionBarStatic(player, next, lv);
 
-            // Show actionbar (server tells client)
-            RealKnifeItem.showAbilityActionBarStatic(p, next, lv);
-
-            // Click feedback
-            p.serverLevel().playSound(
+            player.serverLevel().playSound(
                     null,
-                    p.getX(), p.getY(), p.getZ(),
+                    player.getX(), player.getY(), player.getZ(),
                     SoundEvents.UI_BUTTON_CLICK.value(),
                     SoundSource.PLAYERS,
                     0.7f,
