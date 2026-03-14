@@ -1,0 +1,35 @@
+package com.example.examplemod.client.input;
+
+import net.minecraft.client.KeyMapping;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import org.lwjgl.glfw.GLFW;
+import com.example.examplemod.Determinant;
+
+
+@Mod.EventBusSubscriber(modid = Determinant.MODID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
+public class ClientKeyHandler {
+
+    public static KeyMapping OPEN_STATS_KEY;
+    public static KeyMapping CYCLE_ABILITY_KEY;
+
+    @SubscribeEvent
+    public static void onRegisterKeys(RegisterKeyMappingsEvent event) {
+        OPEN_STATS_KEY = new KeyMapping(
+                "key.determinant.open_stats",
+                GLFW.GLFW_KEY_V,
+                "key.categories.determinant"
+        );
+        event.register(OPEN_STATS_KEY);
+
+        // ✅ NEW: press to cycle abilities
+        CYCLE_ABILITY_KEY = new KeyMapping(
+                "key.determinant.cycle_ability",
+                GLFW.GLFW_KEY_R,
+                "key.categories.determinant"
+        );
+        event.register(CYCLE_ABILITY_KEY);
+    }
+}

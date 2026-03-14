@@ -1,0 +1,12 @@
+package com.example.examplemod.mob.audio;
+
+public enum MobAudioCue {
+    QUESTION_PRIMARY_LOOP,
+    QUESTION_REALITY_BEND_LOOP,
+    DEBRIS_ORBIT_LOOP,
+    PSYCHIC_IMPLOSION,
+    TELEKINETIC_GRAB,
+    REALITY_DIM,
+    PSYCHIC_SHOCKWAVE,
+    PERCEPTUAL_DAMPEN_LOOP
+}

@@ -1,0 +1,25 @@
+modLoader="javafml"
+loaderVersion="[47,)"        # Forge 51.x (MC 1.21)
+license="MIT"
+
+[[mods]]
+modId="determinant"
+displayName="Determinant"
+authors="Adrian"
+description='''
+Grow stronger through combat and unlock powerful abilities.
+'''
+
+[[dependencies.determinant]]
+modId="forge"
+mandatory=true
+versionRange="[47,)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.determinant]]
+modId="minecraft"
+mandatory=true
+versionRange="[1.20.1,1.21)"
+ordering="NONE"
+side="BOTH"

@@ -1,0 +1,67 @@
+{
+	"format_version": "1.21.20",
+	"minecraft:geometry": [
+		{
+			"description": {
+				"identifier": "geometry.unknown",
+				"texture_width": 64,
+				"texture_height": 64,
+				"visible_bounds_width": 2,
+				"visible_bounds_height": 3.5,
+				"visible_bounds_offset": [0, 1.25, 0]
+			},
+			"bones": [
+				{
+					"name": "bb_main",
+					"pivot": [0, 0, 0],
+					"cubes": [
+						{"origin": [-2.25, 30.75, -0.5], "size": [7, 1.25, 1.25], "uv": [10, 5]},
+						{"origin": [-1, 32, -0.5], "size": [5.75, 1.5, 1.25], "uv": [16, 9]},
+						{"origin": [1, 33.5, -0.5], "size": [3.75, 1.25, 1.25], "uv": [16, 11]}
+					]
+				},
+				{
+					"name": "real_knife",
+					"pivot": [0, 0, 0]
+				},
+				{
+					"name": "handle",
+					"parent": "real_knife",
+					"pivot": [0, -0.5, 0],
+					"cubes": [
+						{"origin": [-0.25, 0, -1], "size": [3.5, 8.5, 2], "uv": [0, 5]},
+						{"origin": [-1, 0, -1.25], "size": [1, 8.5, 2.5], "uv": [10, 7]},
+						{"origin": [3.25, 0, -1.25], "size": [1, 8.5, 2.5], "uv": [0, 15]}
+					]
+				},
+				{
+					"name": "guard",
+					"parent": "real_knife",
+					"pivot": [0, 0, 0],
+					"cubes": [
+						{"origin": [-1.75, 7.25, -1.5], "size": [6.75, 2, 3], "uv": [0, 0]}
+					]
+				},
+				{
+					"name": "blade",
+					"parent": "real_knife",
+					"pivot": [0, 0, 0],
+					"cubes": [
+						{
+							"origin": [-3.5, 7.25, -0.5],
+							"size": [8.25, 23.5, 1.25],
+							"uv": {
+								"north": {"uv": [16, 13], "uv_size": [8.25, 23.5]},
+								"east": {"uv": [0, 25], "uv_size": [1.25, 23.5]},
+								"south": {"uv": [6, 17], "uv_size": [8.25, 23.5]},
+								"west": {"uv": [2, 25], "uv_size": [1.25, 23.5]},
+								"up": {"uv": [18, 0], "uv_size": [8.25, 1.25]},
+								"down": {"uv": [18, 3.25], "uv_size": [8.25, -1.25]}
+							}
+						}
+					]
+				}
+			]
+		}
+	]
+}

@@ -1,0 +1,21 @@
+{
+	"format_version": "1.8.0",
+	"animations": {
+		"explode": {
+			"animation_length": 2,
+			"bones": {
+				"octagon": {
+					"scale": {
+						"0.0": {
+							"vector": [0.075, 1, 1]
+						},
+						"0.25": {
+							"vector": [2.45, 1, 1]
+						}
+					}
+				}
+			}
+		}
+	},
+	"geckolib_format_version": 2
+}

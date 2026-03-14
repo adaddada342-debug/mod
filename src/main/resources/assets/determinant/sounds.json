@@ -1,0 +1,83 @@
+{
+  "talk.beep": {
+    "category": "player",
+    "sounds": [
+      {
+        "name": "determinant:talk_beep",
+        "stream": false
+      }
+    ]
+  },
+  "special_hell_charge": {
+    "category": "player",
+    "sounds": [
+      { "name": "determinant:special_hell_charge", "stream": false }
+    ]
+  },
+  "special_hell_ambience": {
+    "category": "player",
+    "sounds": [
+      { "name": "determinant:special_hell_ambience", "stream": true }
+    ]
+  },
+  "special_hell_explosion": {
+    "category": "player",
+    "sounds": [
+      { "name": "determinant:special_hell_explosion", "stream": false }
+    ]
+  },
+  "death_refusal_theme": {
+    "category": "record",
+    "sounds": [
+      { "name": "determinant:death_refusal_theme", "stream": true }
+    ]
+  },
+  "mob_question_primary": {
+    "category": "player",
+    "sounds": [
+      { "name": "determinant:mob/primarylayerquestion", "stream": true }
+    ]
+  },
+  "mob_question_reality_bend": {
+    "category": "player",
+    "sounds": [
+      { "name": "determinant:mob/questionrealitybend", "stream": true }
+    ]
+  },
+  "mob_debris_orbit_loop": {
+    "category": "player",
+    "sounds": [
+      { "name": "determinant:mob/debrisorbitloop", "stream": true }
+    ]
+  },
+  "mob_psychic_implosion": {
+    "category": "player",
+    "sounds": [
+      { "name": "determinant:mob/non-verbal_sound._lo_4-1773478646774", "stream": false }
+    ]
+  },
+  "mob_telekinetic_grab": {
+    "category": "player",
+    "sounds": [
+      { "name": "determinant:mob/non-verbal_sound._ps_1-1773478572115", "stream": false }
+    ]
+  },
+  "mob_reality_dimming": {
+    "category": "player",
+    "sounds": [
+      { "name": "determinant:mob/non-verbal_sound._re_1-1773478505122", "stream": false }
+    ]
+  },
+  "mob_psychic_shockwave": {
+    "category": "player",
+    "sounds": [
+      { "name": "determinant:mob/non-verbal_sound._so_1-1773478315007", "stream": false }
+    ]
+  },
+  "mob_perceptual_dampening": {
+    "category": "player",
+    "sounds": [
+      { "name": "determinant:mob/non-verbal_sound._su_2-1773478690485", "stream": true }
+    ]
+  }
+}

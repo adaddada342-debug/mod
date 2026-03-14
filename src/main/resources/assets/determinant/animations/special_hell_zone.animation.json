@@ -1,0 +1,9 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "animation.special_hell_zone.idle": {
+      "loop": true,
+      "bones": {}
+    }
+  }
+}

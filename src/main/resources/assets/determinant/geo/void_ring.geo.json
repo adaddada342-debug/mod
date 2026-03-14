@@ -1,0 +1,28 @@
+{
+	"format_version": "1.12.0",
+	"minecraft:geometry": [
+		{
+			"description": {
+				"identifier": "geometry.unknown",
+				"texture_width": 64,
+				"texture_height": 64,
+				"visible_bounds_width": 2,
+				"visible_bounds_height": 1.5,
+				"visible_bounds_offset": [0, 0.25, 0]
+			},
+			"bones": [
+				{
+					"name": "octagon",
+					"pivot": [-8, 0, -7],
+					"rotation": [90, 0, 0],
+					"cubes": [
+						{"origin": [-10, 6.34315, -3], "size": [2, 3.31371, 8], "pivot": [-16, 8, 1], "rotation": [-45, 0, 0], "uv": [2, 0]},
+						{"origin": [-10, 6.34315, -3], "size": [2, 3.31371, 8], "uv": [2, 11]},
+						{"origin": [-10, 4, -0.65685], "size": [2, 8, 3.31371], "pivot": [-16, 8, 1], "rotation": [-45, 0, 0], "uv": [2, 22]},
+						{"origin": [-10, 4, -0.65685], "size": [2, 8, 3.31371], "uv": [16, 22]}
+					]
+				}
+			]
+		}
+	]
+}

@@ -1,0 +1,99 @@
+plugins {
+    id 'eclipse'
+    id 'idea'
+    id 'maven-publish'
+    id 'net.minecraftforge.gradle' version '[6.0.24,6.2)'
+    id 'org.spongepowered.mixin' version '0.7.+'
+}
+
+version = mod_version
+group = 'com.example.examplemod'
+
+base {
+    archivesName = 'determinant'
+}
+
+// 1.20.1 uses Java 17
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+
+println "Java: ${System.getProperty 'java.version'}, JVM: ${System.getProperty 'java.vm.version'} (${System.getProperty 'java.vendor'}), Arch: ${System.getProperty 'os.arch'}"
+
+minecraft {
+    mappings channel: mapping_channel, version: mapping_version
+
+    // you already had this
+    reobf = false
+
+    copyIdeResources = true
+
+    runs {
+        configureEach {
+            workingDirectory project.file('run')
+            property 'forge.logging.markers', 'REGISTRIES'
+            property 'forge.logging.console.level', 'debug'
+        }
+
+        client {
+            property 'forge.enabledGameTestNamespaces', mod_id
+        }
+
+        server {
+            property 'forge.enabledGameTestNamespaces', mod_id
+            args '--nogui'
+        }
+
+        gameTestServer {
+            property 'forge.enabledGameTestNamespaces', mod_id
+        }
+
+        data {
+            workingDirectory project.file('run-data')
+            args '--mod', mod_id, '--all',
+                    '--output', file('src/generated/resources/'),
+                    '--existing', file('src/main/resources/')
+        }
+    }
+}
+
+sourceSets.main.resources { srcDir 'src/generated/resources' }
+
+repositories {
+    mavenLocal()
+    mavenCentral()
+
+    maven {
+        name = "Forge"
+        url = "https://maven.minecraftforge.net"
+    }
+
+    // GeckoLib
+    maven {
+        name = "GeckoLib"
+        url = "https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/"
+    }
+
+    // ✅ REQUIRED for curse.maven:* dependencies (Aperture API, CMDCam, CreativeCore)
+    maven {
+        name = "CurseMaven"
+        url = "https://www.cursemaven.com"
+        content {
+            includeGroup "curse.maven"
+        }
+    }
+}
+
+dependencies {
+    minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
+
+    // GeckoLib for Forge 1.20.1
+    implementation fg.deobf("software.bernie.geckolib:geckolib-forge-1.20.1:4.7")
+
+    // Aperture API (you already added this)
+    implementation fg.deobf("curse.maven:aperture-api-1350829:7033663")
+
+    // ✅ CMDCam (Forge 1.20.1) — dev-friendly (remapped) via FG
+    implementation fg.deobf("curse.maven:cmdcam-251244:6099081")
+
+    // ✅ CreativeCore (required by CMDCam) — dev-friendly (remapped) via FG
+    implementation fg.deobf("curse.maven:creativecore-257814:6383884")
+}
