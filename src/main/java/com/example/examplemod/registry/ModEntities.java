@@ -93,7 +93,7 @@ public class ModEntities {
                     () -> EntityType.Builder
                             .<MobDebrisEntity>of(MobDebrisEntity::new, MobCategory.MISC)
                             .sized(0.98F, 0.98F)
-                            .clientTrackingRange(64)
+                            .clientTrackingRange(320)
                             .updateInterval(1)
                             .build(new ResourceLocation(Determinant.MODID, "mob_debris").toString())
             );
@@ -103,7 +103,7 @@ public class ModEntities {
                     () -> EntityType.Builder
                             .<MobMacroChunkEntity>of(MobMacroChunkEntity::new, MobCategory.MISC)
                             .sized(2.5F, 2.5F)
-                            .clientTrackingRange(128)
+                            .clientTrackingRange(640)
                             .updateInterval(1)
                             .build(new ResourceLocation(Determinant.MODID, "mob_macro_chunk").toString())
             );

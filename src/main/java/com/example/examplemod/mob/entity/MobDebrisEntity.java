@@ -1,5 +1,6 @@
 package com.example.examplemod.mob.entity;
 
+import com.example.examplemod.mob.capability.MobPowerMode;
 import com.example.examplemod.mob.server.MobStateAccess;
 import com.example.examplemod.mob.server.debris.MobDebrisController;
 import net.minecraft.nbt.CompoundTag;
@@ -9,6 +10,7 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -206,19 +208,21 @@ public class MobDebrisEntity extends Entity {
 
     private void tickOrbit(Player owner) {
         long age = level().getGameTime() - spawnGameTime;
+        double intensity = getPresenceIntensity(owner);
         double baseYaw = Math.toRadians(owner.getYRot());
-        double angle = baseYaw + orbitPhase + (age * orbitSpeed);
-        double radiusNoise = 0.12D * Math.sin((age * 0.11D) + (orbitPhase * 1.7D));
-        double bob = 0.08D * Math.sin((age * 0.09D) + orbitPhase);
+        double angle = baseYaw + orbitPhase + (age * orbitSpeed * (1.0D + (intensity * 0.35D)));
+        double radiusNoise = (0.12D + (intensity * 0.12D)) * Math.sin((age * (0.11D + (intensity * 0.03D))) + (orbitPhase * 1.7D));
+        double bob = (0.08D + (intensity * 0.09D)) * Math.sin((age * (0.09D + (intensity * 0.04D))) + orbitPhase);
+        double weave = intensity * 0.10D * Math.cos((age * 0.07D) + (orbitPhase * 0.9D));
 
         Vec3 center = owner.position().add(0.0D, owner.getBbHeight() * 0.75D + orbitHeight, 0.0D);
         Vec3 desired = new Vec3(
                 center.x + Math.cos(angle) * (orbitRadius + radiusNoise),
-                center.y + bob,
+                center.y + bob + weave,
                 center.z + Math.sin(angle) * (orbitRadius + radiusNoise)
         );
 
-        Vec3 next = position().lerp(desired, 0.35D);
+        Vec3 next = position().lerp(desired, Mth.clamp(0.35D + (intensity * 0.08D), 0.35D, 0.48D));
         setPos(next.x, next.y, next.z);
         setDeltaMovement(Vec3.ZERO);
         this.hurtMarked = true;
@@ -226,9 +230,12 @@ public class MobDebrisEntity extends Entity {
 
     private void tickSuspend() {
         long age = level().getGameTime() - spawnGameTime;
-        double bob = 0.04D * Math.sin((age * 0.08D) + orbitPhase);
-        Vec3 desired = new Vec3(hoverX, hoverY + bob, hoverZ);
-        Vec3 next = position().lerp(desired, 0.30D);
+        Player owner = resolveOwner();
+        double intensity = owner == null ? 0.0D : getPresenceIntensity(owner);
+        double bob = (0.04D + (intensity * 0.05D)) * Math.sin((age * 0.08D) + orbitPhase);
+        double sway = intensity * 0.06D * Math.cos((age * 0.05D) + (orbitPhase * 1.2D));
+        Vec3 desired = new Vec3(hoverX + sway, hoverY + bob, hoverZ - sway);
+        Vec3 next = position().lerp(desired, Mth.clamp(0.30D + (intensity * 0.06D), 0.30D, 0.40D));
         setPos(next.x, next.y, next.z);
         setDeltaMovement(Vec3.ZERO);
         this.hurtMarked = true;
@@ -339,6 +346,23 @@ public class MobDebrisEntity extends Entity {
         return MobStateAccess.get(owner)
                 .map(data -> data.isMobActive())
                 .orElse(false);
+    }
+
+    private double getPresenceIntensity(Player owner) {
+        if (owner == null) {
+            return 0.0D;
+        }
+        return MobStateAccess.get(owner)
+                .map(data -> {
+                    if (data.getMode() == MobPowerMode.QUESTION) {
+                        return 1.0D;
+                    }
+                    if (data.getMode() == MobPowerMode.HUNDRED) {
+                        return 0.72D;
+                    }
+                    return Mth.clamp(data.getPercent() / 100.0D, 0.0D, 0.58D);
+                })
+                .orElse(0.0D);
     }
 
     private void applyModeState(MobDebrisMode mode) {

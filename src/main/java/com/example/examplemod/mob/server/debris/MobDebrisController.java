@@ -4,8 +4,12 @@ import com.example.examplemod.mob.capability.IMobPlayerData;
 import com.example.examplemod.mob.capability.MobPowerMode;
 import com.example.examplemod.mob.entity.MobDebrisEntity;
 import com.example.examplemod.mob.entity.MobDebrisMode;
+import com.example.examplemod.mob.server.MobExtractionPressureService;
 import com.example.examplemod.mob.server.MobPsychicTuning;
+import com.example.examplemod.mob.server.MobPsychicTuning.FieldZones;
 import com.example.examplemod.mob.server.MobStateAccess;
+import com.example.examplemod.mob.server.transform.MobQuestionPhase;
+import com.example.examplemod.mob.server.transform.MobTransformationController;
 import com.example.examplemod.registry.ModEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -38,19 +42,13 @@ public final class MobDebrisController {
     private MobDebrisController() {}
 
     public static void tickOwner(ServerPlayer player, IMobPlayerData data) {
-        var quality = data.getQualityPreset().profile();
         OwnerDebrisState state = OWNER_STATES.computeIfAbsent(player.getUUID(), ignored -> new OwnerDebrisState());
         reconcileState(state);
+        FieldZones zones = MobPsychicTuning.getFieldZones(data);
+        MobQuestionPhase phase = MobTransformationController.getQuestionPhase(player);
 
         if (data.getMode() == MobPowerMode.QUESTION) {
-            int stableTarget = quality.scaleOrbitCount(QUESTION_STABLE_DEBRIS, 8, MAX_DEBRIS_ENTITIES);
-            int available = Math.min(stableTarget, MAX_DEBRIS_ENTITIES) - state.totalCount();
-            int extractionBurst = quality.scaleCount(2, 1, 4);
-            if (available > 0 && shouldAttemptExtraction(player, data)) {
-                extractOrbitDebris(player, state, Math.min(extractionBurst, available), MobPsychicTuning.QUESTION_TERRAIN_PROTECTED_RADIUS_SQ);
-            }
-            suspendState(state);
-            state.lastBalancedOrbitCount = state.totalCount();
+            tickQuestionPresence(player, data, state, zones, phase);
             if (state.debris.isEmpty()) {
                 OWNER_STATES.remove(player.getUUID());
             }
@@ -69,17 +67,24 @@ public final class MobDebrisController {
 
         int availableTotal = MAX_DEBRIS_ENTITIES - state.totalCount();
         int availableOrbit = Math.min(MAX_ORBIT_DEBRIS, targetOrbit) - state.orbitCount();
-        if (availableTotal <= 0 || availableOrbit <= 0 || !shouldAttemptExtraction(player, data)) {
-            if (state.debris.isEmpty()) {
-                OWNER_STATES.remove(player.getUUID());
-            }
-            return;
+        if (availableTotal > 0 && availableOrbit > 0 && shouldAttemptExtraction(player, data, phase)) {
+            ExtractionBand preferredBand = data.getPercent() >= 80 || data.getMode() == MobPowerMode.HUNDRED
+                    ? ExtractionBand.PRIMARY
+                    : data.getPercent() >= 40 ? ExtractionBand.TRANSITION : ExtractionBand.OUTER;
+            int extractionBurst = data.getQualityPreset().profile().scalePassiveCount(data.getPercent() >= 80 ? 2 : 1, 1, 4);
+            int requested = Math.min(extractionBurst, Math.min(availableTotal, availableOrbit));
+            extractOrbitDebris(player, data, phase, state, requested, zones, preferredBand);
         }
 
-        int extractionBurst = quality.scaleCount(2, 1, 4);
-        extractOrbitDebris(player, state, Math.min(extractionBurst, Math.min(availableTotal, availableOrbit)), 4.0D);
+        if (data.getMode() == MobPowerMode.HUNDRED) {
+            suspendState(state);
+        }
+
         if (state.orbitCount() != state.lastBalancedOrbitCount) {
             rebalanceOrbit(state);
+        }
+        if (state.debris.isEmpty()) {
+            OWNER_STATES.remove(player.getUUID());
         }
     }
 
@@ -91,9 +96,12 @@ public final class MobDebrisController {
         OwnerDebrisState state = OWNER_STATES.computeIfAbsent(player.getUUID(), ignored -> new OwnerDebrisState());
         reconcileState(state);
 
-        int spectacleRequested = MobStateAccess.get(player)
-                .map(data -> data.getQualityPreset().profile().scaleCount(requested, 1, requested))
-                .orElse(requested);
+        IMobPlayerData data = MobStateAccess.get(player).orElse(null);
+        if (data == null) {
+            return 0;
+        }
+
+        int spectacleRequested = data.getQualityPreset().profile().scaleCount(requested, 1, requested);
         int availableTotal = MAX_DEBRIS_ENTITIES - state.totalCount();
         int availableOrbit = MAX_ORBIT_DEBRIS - state.orbitCount();
         int allowed = Math.min(spectacleRequested, Math.min(availableTotal, availableOrbit));
@@ -101,7 +109,15 @@ public final class MobDebrisController {
             return 0;
         }
 
-        int extracted = extractOrbitDebris(player, state, allowed, 4.0D);
+        int extracted = extractOrbitDebris(
+                player,
+                data,
+                MobTransformationController.getQuestionPhase(player),
+                state,
+                allowed,
+                MobPsychicTuning.getFieldZones(data),
+                ExtractionBand.PRIMARY
+        );
         if (state.orbitCount() != state.lastBalancedOrbitCount) {
             rebalanceOrbit(state);
         }
@@ -254,12 +270,7 @@ public final class MobDebrisController {
         }
 
         reconcileState(state);
-        for (MobDebrisEntity debris : new ArrayList<>(state.debris)) {
-            if (debris != null && !debris.isRemoved()) {
-                debris.setDebrisMode(MobDebrisMode.ORBIT);
-            }
-        }
-        state.lastBalancedOrbitCount = -1;
+        resumeOrbit(state);
         rebalanceOrbit(state);
     }
 
@@ -296,22 +307,76 @@ public final class MobDebrisController {
         }
     }
 
-    private static int extractOrbitDebris(ServerPlayer player, OwnerDebrisState state, int requested, double minimumDistanceSq) {
+    private static void tickQuestionPresence(ServerPlayer player,
+                                             IMobPlayerData data,
+                                             OwnerDebrisState state,
+                                             FieldZones zones,
+                                             MobQuestionPhase phase) {
+        int stableTargetBase = switch (phase) {
+            case PRESSURE -> 10;
+            case EXTRACTION_SURGE -> QUESTION_STABLE_DEBRIS + 6;
+            case CATASTROPHIC_CONTROL -> QUESTION_STABLE_DEBRIS + 12;
+            case AFTERMATH -> QUESTION_STABLE_DEBRIS - 4;
+        };
+        int stableTarget = data.getQualityPreset().profile().scaleOrbitCount(stableTargetBase, 8, MAX_DEBRIS_ENTITIES);
+        int available = Math.min(stableTarget, MAX_DEBRIS_ENTITIES) - state.totalCount();
+        if (available > 0 && shouldAttemptExtraction(player, data, phase)) {
+            ExtractionBand preferredBand = phase == MobQuestionPhase.AFTERMATH ? ExtractionBand.OUTER : ExtractionBand.PRIMARY;
+            int extractionBurstBase = switch (phase) {
+                case PRESSURE -> 1;
+                case EXTRACTION_SURGE -> 3;
+                case CATASTROPHIC_CONTROL -> 2;
+                case AFTERMATH -> 1;
+            };
+            int extractionBurst = data.getQualityPreset().profile().scalePassiveCount(extractionBurstBase, 1, 5);
+            extractOrbitDebris(player, data, phase, state, Math.min(extractionBurst, available), zones, preferredBand);
+        }
+
+        if (phase == MobQuestionPhase.AFTERMATH) {
+            resumeOrbit(state);
+        } else {
+            suspendState(state);
+        }
+
+        if (state.orbitCount() != state.lastBalancedOrbitCount) {
+            rebalanceOrbit(state);
+        }
+    }
+
+    private static int extractOrbitDebris(ServerPlayer player,
+                                          IMobPlayerData data,
+                                          MobQuestionPhase phase,
+                                          OwnerDebrisState state,
+                                          int requested,
+                                          FieldZones zones,
+                                          ExtractionBand preferredBand) {
         ServerLevel level = player.serverLevel();
         int extracted = 0;
         int attempts = 0;
-        int maxAttempts = requested * 12;
+        int maxAttempts = requested * 14;
+        Vec3 ownerCenter = player.position();
 
         while (extracted < requested && attempts < maxAttempts) {
             attempts++;
-            BlockPos pos = sampleCandidatePosition(player, minimumDistanceSq);
+            BlockPos pos = sampleCandidatePosition(player, zones, preferredBand);
             if (pos == null) {
                 continue;
             }
 
-            BlockState stateAtPos = level.getBlockState(pos);
-            if (!isSafeLiftBlock(level, pos, stateAtPos, player, minimumDistanceSq)) {
+            Vec3 sampleCenter = Vec3.atCenterOf(pos);
+            double suitability = MobPsychicTuning.getExtractionSuitability(data, ownerCenter, sampleCenter);
+            if (suitability <= 0.0D) {
                 continue;
+            }
+
+            BlockState stateAtPos = level.getBlockState(pos);
+            if (!isSafeLiftBlock(level, pos, stateAtPos, player, data)) {
+                continue;
+            }
+
+            double cost = MobPsychicTuning.getDebrisExtractionCost(data, 1, suitability);
+            if (!MobExtractionPressureService.tryConsume(player, data, phase, cost)) {
+                break;
             }
 
             if (!level.destroyBlock(pos, false)) {
@@ -324,7 +389,7 @@ public final class MobDebrisController {
                 continue;
             }
 
-            Vec3 spawnPos = Vec3.atCenterOf(pos).add(0.0D, 0.15D, 0.0D);
+            Vec3 spawnPos = sampleCenter.add(0.0D, 0.15D, 0.0D);
             debris.setOwnerUuid(player.getUUID());
             debris.setStoredBlockState(stateAtPos);
             debris.setSpawnGameTime(level.getGameTime());
@@ -342,23 +407,26 @@ public final class MobDebrisController {
         return extracted;
     }
 
-    private static BlockPos sampleCandidatePosition(ServerPlayer player, double minimumDistanceSq) {
+    private static BlockPos sampleCandidatePosition(ServerPlayer player, FieldZones zones, ExtractionBand preferredBand) {
         ServerLevel level = player.serverLevel();
         double angle = player.getRandom().nextDouble() * (Math.PI * 2.0D);
-        double innerRadius = Math.max(2.5D, Math.sqrt(minimumDistanceSq) + 0.75D);
-        double radius = innerRadius + (player.getRandom().nextDouble() * 2.5D);
+        double radius = switch (preferredBand) {
+            case PRIMARY -> zones.bandCenter() + ((player.getRandom().nextDouble() - 0.5D) * Math.max(1.5D, (zones.extractionOuterRadius() - zones.extractionInnerRadius()) * 0.85D));
+            case TRANSITION -> zones.extractionInnerRadius() + (player.getRandom().nextDouble() * Math.max(1.25D, zones.extractionOuterRadius() - zones.innerRadius()));
+            case OUTER -> zones.extractionOuterRadius() + (player.getRandom().nextDouble() * Math.max(1.25D, zones.outerRadius() - zones.extractionOuterRadius()));
+        };
+        radius = Mth.clamp(radius, zones.innerRadius() + 0.75D, zones.outerRadius());
 
         int x = Mth.floor(player.getX() + Math.cos(angle) * radius);
         int z = Mth.floor(player.getZ() + Math.sin(angle) * radius);
         int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1;
-
         if (y < level.getMinBuildHeight() + 1 || y > level.getMaxBuildHeight() - 2) {
             return null;
         }
         return new BlockPos(x, y, z);
     }
 
-    private static boolean isSafeLiftBlock(ServerLevel level, BlockPos pos, BlockState state, ServerPlayer player, double minimumDistanceSq) {
+    private static boolean isSafeLiftBlock(ServerLevel level, BlockPos pos, BlockState state, ServerPlayer player, IMobPlayerData data) {
         if (state.isAir()) {
             return false;
         }
@@ -380,14 +448,24 @@ public final class MobDebrisController {
         if (!level.getBlockState(pos.above()).isAir() || !level.getFluidState(pos.above()).isEmpty()) {
             return false;
         }
-        if (Math.abs(pos.getY() - player.blockPosition().getY()) > 6) {
+        if (Math.abs(pos.getY() - player.blockPosition().getY()) > 10) {
             return false;
         }
-        return player.position().distanceToSqr(Vec3.atCenterOf(pos)) >= minimumDistanceSq;
+        return !MobPsychicTuning.isInsideProtectedZone(data, player.position(), Vec3.atCenterOf(pos));
     }
 
-    private static boolean shouldAttemptExtraction(ServerPlayer player, IMobPlayerData data) {
-        long cadence = data.getQualityPreset().profile().scaleCadence(12L, 6L);
+    private static boolean shouldAttemptExtraction(ServerPlayer player, IMobPlayerData data, MobQuestionPhase phase) {
+        long base = switch (data.getMode()) {
+            case QUESTION -> switch (phase) {
+                case PRESSURE -> 18L;
+                case EXTRACTION_SURGE -> 8L;
+                case CATASTROPHIC_CONTROL -> 10L;
+                case AFTERMATH -> 16L;
+            };
+            case HUNDRED -> 9L;
+            case NORMAL -> data.getPercent() >= 80 ? 12L : data.getPercent() >= 60 ? 14L : 18L;
+        };
+        long cadence = data.getQualityPreset().profile().scaleCadence(base, 5L);
         return Math.floorMod(player.tickCount + player.getId(), (int) cadence) == 0;
     }
 
@@ -401,7 +479,9 @@ public final class MobDebrisController {
         } else if (percent >= 60) {
             base = 8;
         } else if (percent >= 40) {
-            base = 4;
+            base = 5;
+        } else if (percent >= 20) {
+            base = 2;
         } else {
             base = 0;
         }
@@ -443,6 +523,15 @@ public final class MobDebrisController {
         }
     }
 
+    private static void resumeOrbit(OwnerDebrisState state) {
+        for (MobDebrisEntity debris : new ArrayList<>(state.debris)) {
+            if (debris != null && !debris.isRemoved()) {
+                debris.setDebrisMode(MobDebrisMode.ORBIT);
+            }
+        }
+        state.lastBalancedOrbitCount = -1;
+    }
+
     private static void rebalanceOrbit(OwnerDebrisState state) {
         List<MobDebrisEntity> orbiting = new ArrayList<>();
         for (MobDebrisEntity debris : state.debris) {
@@ -467,6 +556,12 @@ public final class MobDebrisController {
         }
 
         state.lastBalancedOrbitCount = count;
+    }
+
+    private enum ExtractionBand {
+        PRIMARY,
+        TRANSITION,
+        OUTER
     }
 
     private static final class OwnerDebrisState {

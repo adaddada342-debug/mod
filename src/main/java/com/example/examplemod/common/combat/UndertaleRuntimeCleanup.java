@@ -2,6 +2,9 @@ package com.example.examplemod.common.combat;
 
 import com.example.examplemod.abilities.DeadCalmAbility;
 import com.example.examplemod.abilities.SpecialHellAbility;
+import com.example.examplemod.common.character.PlayerCharacterState;
+import com.example.examplemod.common.chara.CharaAbsoluteMode;
+import com.example.examplemod.common.chara.CharaStyleHandler;
 import com.example.examplemod.common.item.RealKnifeItem;
 import com.example.examplemod.events.RealKnifeKillTracker;
 import com.example.examplemod.network.ModNetworking;
@@ -44,6 +47,7 @@ public final class UndertaleRuntimeCleanup {
             "det_voidline_detonate_radius",
             "det_voidline_detonate_damage",
             "det_voidline_detonate_power",
+            "det_voidline_damage_done",
             "det_voidline_burst_anim",
             "det_voidline_burst_power"
     };
@@ -119,6 +123,8 @@ public final class UndertaleRuntimeCleanup {
         copyInt(from, to, PlayerLVHandler.TAG_XP);
         copyInt(from, to, RealKnifeItem.TAG_SELECTED_ABILITY);
         copyBoolean(from, to, TAG_DEATH_REFUSAL_USED);
+        PlayerCharacterState.copyFrom(original, clone);
+        CharaStyleHandler.copyFrom(original, clone);
     }
 
     public static void reapplyProgression(ServerPlayer player) {
@@ -136,6 +142,8 @@ public final class UndertaleRuntimeCleanup {
 
         data.remove(TAG_IFRAMES_UNTIL);
         data.remove(TAG_SOULREAVER_LOCK);
+        data.remove(CharaAbsoluteMode.TAG_ABSOLUTE_TICKS);
+        data.remove(CharaAbsoluteMode.TAG_RESET_PULSE_CD);
         data.remove(TAG_DASH_TICKS);
         data.remove(TAG_DASH_VX);
         data.remove(TAG_DASH_VY);

@@ -2,6 +2,7 @@ package com.example.examplemod.client;
 
 import com.example.examplemod.Determinant;
 import com.example.examplemod.client.input.ClientKeyHandler;
+import com.example.examplemod.network.CharaDevExplosionC2SPacket;
 import com.example.examplemod.network.CycleKnifeAbilityC2SPacket;
 import com.example.examplemod.network.ModNetworking;
 import net.minecraft.client.Minecraft;
@@ -25,6 +26,12 @@ public final class ClientAbilityKeyTick {
         if (ClientKeyHandler.CYCLE_ABILITY_KEY != null) {
             while (ClientKeyHandler.CYCLE_ABILITY_KEY.consumeClick()) {
                 ModNetworking.CHANNEL.sendToServer(new CycleKnifeAbilityC2SPacket());
+            }
+        }
+
+        if (ClientKeyHandler.DEV_EXPLOSION_KEY != null) {
+            while (ClientKeyHandler.DEV_EXPLOSION_KEY.consumeClick()) {
+                ModNetworking.CHANNEL.sendToServer(new CharaDevExplosionC2SPacket());
             }
         }
     }

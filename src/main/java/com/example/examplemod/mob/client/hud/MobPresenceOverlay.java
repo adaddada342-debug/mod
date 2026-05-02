@@ -4,6 +4,7 @@ import com.example.examplemod.Determinant;
 import com.example.examplemod.mob.capability.IMobPlayerData;
 import com.example.examplemod.mob.capability.MobCapabilities;
 import com.example.examplemod.mob.capability.MobPowerMode;
+import com.example.examplemod.mob.client.fx.MobCinematicEffects;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.util.Mth;
@@ -74,17 +75,19 @@ public final class MobPresenceOverlay {
         }
 
         float strength = getCurrentPressure(partialTick);
-        if (strength <= 0.02F) {
+        float cinematicShock = MobCinematicEffects.getOverlayShock(partialTick);
+        if (strength <= 0.02F && cinematicShock <= 0.01F) {
             return;
         }
 
         float pulse = getEventPulseStrength(partialTick);
         float motionPulse = 0.5F + (0.5F * Mth.sin((Minecraft.getInstance().player == null ? 0.0F : Minecraft.getInstance().player.tickCount) * (questionMode ? 0.08F : 0.14F)));
-        float composite = Mth.clamp(strength + (pulse * 0.35F), 0.0F, 1.0F);
+        float phasePulse = MobCinematicEffects.getQuestionPhasePulse(partialTick);
+        float composite = Mth.clamp(strength + (pulse * 0.35F) + (cinematicShock * 0.28F), 0.0F, 1.0F);
 
-        int edgeSize = Mth.clamp((int) (Math.min(screenWidth, screenHeight) * (0.06F + (composite * 0.06F))), 18, 86);
-        int edgeAlpha = getEdgeAlpha(composite, pulse, motionPulse);
-        int bandAlpha = getBandAlpha(composite, pulse);
+        int edgeSize = Mth.clamp((int) (Math.min(screenWidth, screenHeight) * (0.06F + (composite * 0.07F) + (cinematicShock * 0.03F))), 18, 102);
+        int edgeAlpha = getEdgeAlpha(composite, pulse, motionPulse, cinematicShock);
+        int bandAlpha = getBandAlpha(composite, pulse, phasePulse, cinematicShock);
         int edgeColor = (edgeAlpha << 24) | getEdgeTint();
 
         guiGraphics.fill(0, 0, screenWidth, edgeSize, edgeColor);
@@ -92,7 +95,7 @@ public final class MobPresenceOverlay {
         guiGraphics.fill(0, 0, edgeSize, screenHeight, edgeColor);
         guiGraphics.fill(screenWidth - edgeSize, 0, screenWidth, screenHeight, edgeColor);
 
-        int centerAlpha = getCenterAlpha(composite, pulse);
+        int centerAlpha = getCenterAlpha(composite, pulse, cinematicShock);
         if (centerAlpha > 0) {
             int centerHeight = Math.max(10, screenHeight / 9);
             int centerTop = (screenHeight - centerHeight) / 2;
@@ -101,16 +104,23 @@ public final class MobPresenceOverlay {
 
         Minecraft minecraft = Minecraft.getInstance();
         int tick = minecraft.player == null ? 0 : minecraft.player.tickCount;
-        int bandCount = questionMode ? 4 : (hundredMode ? 6 : 2 + Mth.floor(composite * 3.0F));
+        int bandCount = questionMode ? 4 + Mth.floor(phasePulse * 3.0F) : (hundredMode ? 6 : 2 + Mth.floor(composite * 4.0F));
         for (int i = 0; i < bandCount; i++) {
             int height = questionMode ? 5 + (i % 2) * 2 : 3 + (i % 3) * 2;
-            int offset = Math.floorMod((tick * (questionMode ? 2 : hundredMode ? 7 : 4)) + (i * 37), screenHeight + 30) - 15;
+            int speed = questionMode ? 2 : hundredMode ? 7 : 4;
+            int offset = Math.floorMod((tick * speed) + (i * 37), screenHeight + 30) - 15;
             int color = (Math.max(2, bandAlpha - (i * 2)) << 24) | getBandTint();
             guiGraphics.fill(0, offset, screenWidth, Math.min(screenHeight, offset + height), color);
         }
 
-        if (pulse > 0.02F || hundredMode) {
-            int pulseAlpha = Mth.clamp((int) ((pulse * 42.0F) + (hundredMode ? 12.0F : 0.0F)), 0, 58);
+        int seamAlpha = Mth.clamp((int) ((4.0F + (cinematicShock * 18.0F) + (phasePulse * 10.0F)) * (questionMode ? 1.4F : hundredMode ? 1.2F : 1.0F)), 0, 52);
+        if (seamAlpha > 0) {
+            int seamX = screenWidth / 2;
+            guiGraphics.fill(seamX - 1, 0, seamX + 1, screenHeight, (seamAlpha << 24) | (questionMode ? 0x00121A27 : 0x000F1A24));
+        }
+
+        if (pulse > 0.02F || hundredMode || cinematicShock > 0.04F) {
+            int pulseAlpha = Mth.clamp((int) ((pulse * 42.0F) + (hundredMode ? 12.0F : 0.0F) + (cinematicShock * 22.0F)), 0, 72);
             int lineY = screenHeight / 2;
             guiGraphics.fill(0, lineY - 1, screenWidth, lineY + 1, (pulseAlpha << 24) | 0x00D9E5FF);
         }
@@ -140,12 +150,14 @@ public final class MobPresenceOverlay {
             return;
         }
 
+        int oldBracket = getBracketFloor(lastPercent);
+        int newBracket = getBracketFloor(rawPercent);
         if (!questionMode && nextQuestionMode) {
             startPulse(18);
         } else if (!hundredMode && nextHundredMode) {
             startPulse(14);
-        } else if (!nextQuestionMode && !nextHundredMode && ((lastPercent < 60 && rawPercent >= 60) || (lastPercent < 80 && rawPercent >= 80))) {
-            startPulse(rawPercent >= 80 ? 12 : 9);
+        } else if (!nextQuestionMode && oldBracket != newBracket) {
+            startPulse(newBracket >= 80 ? 12 : newBracket >= 60 ? 10 : newBracket >= 40 ? 8 : 6);
         }
 
         active = true;
@@ -161,37 +173,53 @@ public final class MobPresenceOverlay {
         }
     }
 
+    private static int getBracketFloor(int percent) {
+        if (percent >= 80) {
+            return 80;
+        }
+        if (percent >= 60) {
+            return 60;
+        }
+        if (percent >= 40) {
+            return 40;
+        }
+        if (percent >= 20) {
+            return 20;
+        }
+        return 0;
+    }
+
     private static void startPulse(int durationTicks) {
         pulseTotalTicks = Math.max(1, durationTicks);
         pulseTicksLeft = pulseTotalTicks;
     }
 
-    private static int getEdgeAlpha(float composite, float pulse, float motionPulse) {
+    private static int getEdgeAlpha(float composite, float pulse, float motionPulse, float cinematicShock) {
         if (questionMode) {
-            return Mth.clamp((int) (48.0F + (composite * 38.0F) + (pulse * 14.0F)), 0, 118);
+            return Mth.clamp((int) (48.0F + (composite * 38.0F) + (pulse * 14.0F) + (cinematicShock * 18.0F)), 0, 126);
         }
         if (hundredMode) {
-            return Mth.clamp((int) (18.0F + (composite * 44.0F) + (motionPulse * 8.0F) + (pulse * 18.0F)), 0, 92);
+            return Mth.clamp((int) (18.0F + (composite * 44.0F) + (motionPulse * 8.0F) + (pulse * 18.0F) + (cinematicShock * 16.0F)), 0, 104);
         }
-        return Mth.clamp((int) (6.0F + (composite * 34.0F) + (pulse * 12.0F)), 0, 72);
+        return Mth.clamp((int) (6.0F + (composite * 34.0F) + (pulse * 12.0F) + (cinematicShock * 14.0F)), 0, 82);
     }
 
-    private static int getBandAlpha(float composite, float pulse) {
+    private static int getBandAlpha(float composite, float pulse, float phasePulse, float cinematicShock) {
         if (questionMode) {
-            return Mth.clamp((int) (7.0F + (composite * 14.0F)), 0, 28);
+            return Mth.clamp((int) (7.0F + (composite * 14.0F) + (phasePulse * 12.0F) + (cinematicShock * 8.0F)), 0, 34);
         }
         if (hundredMode) {
-            return Mth.clamp((int) (6.0F + (composite * 18.0F) + (pulse * 10.0F)), 0, 34);
+            return Mth.clamp((int) (6.0F + (composite * 18.0F) + (pulse * 10.0F) + (cinematicShock * 8.0F)), 0, 40);
         }
-        return Mth.clamp((int) (3.0F + (composite * 10.0F) + (pulse * 6.0F)), 0, 22);
+        return Mth.clamp((int) (3.0F + (composite * 10.0F) + (pulse * 6.0F) + (cinematicShock * 6.0F)), 0, 26);
     }
 
-    private static int getCenterAlpha(float composite, float pulse) {
+    private static int getCenterAlpha(float composite, float pulse, float cinematicShock) {
         if (questionMode) {
-            return Mth.clamp((int) (10.0F + (composite * 18.0F)), 0, 34);
+            return Mth.clamp((int) (10.0F + (composite * 18.0F) + (cinematicShock * 12.0F)), 0, 40);
         }
-        if (hundredMode || composite >= 0.60F) {
-            return Mth.clamp((int) ((composite * 14.0F) + (pulse * 18.0F)), 0, 34);
+        if (hundredMode || composite >= 0.60F || cinematicShock >= 0.18F) {
+            return Mth.clamp((int) ((composite * 14.0F) + (pulse * 18.0F) + (cinematicShock * 16.0F)), 0, 38);
         }
         return 0;
     }

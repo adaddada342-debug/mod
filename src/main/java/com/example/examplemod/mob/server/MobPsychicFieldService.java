@@ -13,10 +13,10 @@ import net.minecraft.world.phys.Vec3;
 
 public final class MobPsychicFieldService {
 
-    public static final int MAX_LIFTED_ENTITIES = 20;
-    private static final int MAX_SLOWED_PROJECTILES = 24;
-    private static final int MAX_DRIFT_ITEMS = 24;
-    private static final int MAX_SLOWED_MOBS = 12;
+    public static final int MAX_LIFTED_ENTITIES = 64;
+    private static final int MAX_SLOWED_PROJECTILES = 120;
+    private static final int MAX_DRIFT_ITEMS = 128;
+    private static final int MAX_SLOWED_MOBS = 48;
 
     private MobPsychicFieldService() {}
 
@@ -26,7 +26,7 @@ public final class MobPsychicFieldService {
         }
 
         int radius = getFieldRadius(data);
-        double verticalRange = Math.max(4.0D, radius * 0.45D);
+        double verticalRange = Math.max(6.0D, radius * 0.60D);
         double radiusSq = radius * radius;
         AABB box = player.getBoundingBox().inflate(radius, verticalRange, radius);
 
@@ -48,7 +48,9 @@ public final class MobPsychicFieldService {
             if (affected >= MAX_SLOWED_PROJECTILES) {
                 break;
             }
-            if (focus.distanceToSqr(projectile.position()) > radiusSq) {
+            Vec3 toCenter = focus.subtract(projectile.position());
+            double distanceSq = toCenter.lengthSqr();
+            if (distanceSq > radiusSq || distanceSq < 0.0001D) {
                 continue;
             }
 
@@ -57,25 +59,39 @@ public final class MobPsychicFieldService {
                 continue;
             }
 
-            Vec3 toCenter = focus.subtract(projectile.position());
-            if (toCenter.lengthSqr() < 0.0001D) {
-                continue;
-            }
-
             Vec3 radial = toCenter.normalize();
             int sign = ((projectile.getId() ^ player.getId()) & 1) == 0 ? 1 : -1;
             Vec3 tangential = new Vec3(-radial.z * sign, 0.0D, radial.x * sign);
-            double inwardScale = data.getMode() == MobPowerMode.QUESTION ? curveStrength * 0.45D : curveStrength * 0.25D;
-            double tangentialScale = data.getMode() == MobPowerMode.QUESTION ? curveStrength * 0.08D : curveStrength * 0.28D;
-            Vec3 influence = radial.scale(inwardScale).add(tangential.scale(tangentialScale));
-            Vec3 next = current.scale(slowFactor).add(influence.x, 0.0D, influence.z);
-            double maxHorizontal = Math.max(0.15D, current.horizontalDistance() * (data.getMode() == MobPowerMode.QUESTION ? 0.55D : 0.82D));
-            projectile.setDeltaMovement(clampHorizontal(next, maxHorizontal, 0.45D));
+            Vec3 next;
+            if (data.getMode() == MobPowerMode.QUESTION) {
+                if (distanceSq < (radiusSq * 0.14D)) {
+                    next = current.scale(-0.22D)
+                            .subtract(radial.scale(1.40D))
+                            .add(tangential.scale(0.28D))
+                            .add(0.0D, 0.18D, 0.0D);
+                } else if (distanceSq < (radiusSq * 0.32D)) {
+                    next = current.scale(0.02D)
+                            .subtract(radial.scale(0.95D))
+                            .add(tangential.scale(0.18D))
+                            .add(0.0D, 0.08D, 0.0D);
+                } else {
+                    Vec3 influence = radial.scale(curveStrength * 0.85D).add(tangential.scale(curveStrength * 0.42D));
+                    next = current.scale(slowFactor).add(influence.x, 0.02D, influence.z);
+                }
+            } else {
+                double inwardScale = data.getMode() == MobPowerMode.HUNDRED ? curveStrength * 0.35D : curveStrength * 0.25D;
+                double tangentialScale = data.getMode() == MobPowerMode.HUNDRED ? curveStrength * 0.26D : curveStrength * 0.32D;
+                Vec3 influence = radial.scale(inwardScale).add(tangential.scale(tangentialScale));
+                next = current.scale(slowFactor).add(influence.x, 0.0D, influence.z);
+            }
+
+            double maxHorizontal = Math.max(0.18D, current.horizontalDistance()
+                    * (data.getMode() == MobPowerMode.QUESTION ? 1.45D : data.getMode() == MobPowerMode.HUNDRED ? 0.52D : 0.82D));
+            projectile.setDeltaMovement(clampHorizontal(next, maxHorizontal, data.getMode() == MobPowerMode.QUESTION ? 0.88D : 0.45D));
             projectile.hurtMarked = true;
             affected++;
         }
     }
-
     private static void driftItems(ServerPlayer player, AABB box, double radiusSq, IMobPlayerData data) {
         double strength = getFieldStrength(data);
         Vec3 focus = getFieldCenter(player);
@@ -100,27 +116,36 @@ public final class MobPsychicFieldService {
             Vec3 radial = toCenter.normalize();
             int sign = ((item.getId() ^ player.getId()) & 1) == 0 ? 1 : -1;
             Vec3 tangential = new Vec3(-radial.z * sign, 0.0D, radial.x * sign);
-            double inward = 0.012D + (0.028D * strength);
+            double inward = data.getMode() == MobPowerMode.QUESTION
+                    ? 0.040D + (0.070D * strength)
+                    : data.getMode() == MobPowerMode.HUNDRED
+                    ? 0.020D + (0.030D * strength)
+                    : 0.012D + (0.028D * strength);
             double swirl = data.getMode() == MobPowerMode.QUESTION
-                    ? 0.004D + (0.006D * strength)
+                    ? 0.020D + (0.022D * strength)
+                    : data.getMode() == MobPowerMode.HUNDRED
+                    ? 0.014D + (0.020D * strength)
                     : 0.010D + (0.016D * strength);
             double lift = data.getMode() == MobPowerMode.QUESTION
-                    ? 0.020D + (0.022D * strength)
+                    ? 0.080D + (0.060D * strength)
+                    : data.getMode() == MobPowerMode.HUNDRED
+                    ? 0.028D + (0.030D * strength)
                     : 0.010D + (0.020D * strength);
-            double damping = data.getMode() == MobPowerMode.QUESTION ? 0.82D : 0.86D;
+            double damping = data.getMode() == MobPowerMode.QUESTION ? 0.68D : data.getMode() == MobPowerMode.HUNDRED ? 0.80D : 0.86D;
 
             Vec3 next = item.getDeltaMovement()
                     .scale(damping)
                     .add(radial.scale(inward))
                     .add(tangential.scale(swirl));
-            next = new Vec3(next.x, Math.max(next.y * 0.65D, lift), next.z);
+            next = new Vec3(next.x, Math.max(next.y * 0.52D, lift), next.z);
 
-            item.setDeltaMovement(clampHorizontal(next, 0.24D, 0.18D));
+            item.setDeltaMovement(clampHorizontal(next,
+                    data.getMode() == MobPowerMode.QUESTION ? 0.52D : 0.24D,
+                    data.getMode() == MobPowerMode.QUESTION ? 0.42D : 0.18D));
             item.hurtMarked = true;
             affected++;
         }
     }
-
     private static void liftMobs(ServerPlayer player, AABB box, double radiusSq, IMobPlayerData data) {
         double strength = getFieldStrength(data);
         Vec3 focus = getFieldCenter(player);
@@ -135,36 +160,48 @@ public final class MobPsychicFieldService {
             if (affected >= MAX_LIFTED_ENTITIES) {
                 break;
             }
-            if (focus.distanceToSqr(mob.position()) > radiusSq) {
+            Vec3 toCenter = focus.subtract(mob.position());
+            double distanceSq = toCenter.lengthSqr();
+            if (distanceSq > radiusSq || distanceSq < 0.0001D) {
                 continue;
             }
 
             Vec3 current = mob.getDeltaMovement();
-            Vec3 toCenter = focus.subtract(mob.position());
-            Vec3 lateral = Vec3.ZERO;
-            double distanceSq = toCenter.lengthSqr();
-            if (distanceSq > 0.0001D) {
-                lateral = toCenter.normalize().scale(0.008D + (0.016D * strength));
-            }
+            Vec3 radial = toCenter.normalize();
+            int sign = ((mob.getId() ^ player.getId()) & 1) == 0 ? 1 : -1;
+            Vec3 tangential = new Vec3(-radial.z * sign, 0.0D, radial.x * sign);
+            Vec3 lateral = radial.scale(data.getMode() == MobPowerMode.QUESTION
+                    ? 0.040D + (0.050D * strength)
+                    : 0.010D + (0.018D * strength))
+                    .add(tangential.scale(data.getMode() == MobPowerMode.QUESTION ? 0.020D + (0.012D * strength) : 0.004D));
 
             double lift = 0.045D + (0.050D * strength);
-            if (data.getMode() == MobPowerMode.QUESTION) {
-                lift += 0.040D;
+            if (data.getMode() == MobPowerMode.HUNDRED) {
+                lift += 0.055D;
             }
-            if (!mob.onGround() && current.y > lift + 0.020D) {
+            if (data.getMode() == MobPowerMode.QUESTION) {
+                lift += 0.140D;
+            }
+            if (!mob.onGround() && current.y > lift + 0.040D) {
                 continue;
             }
 
-            double damping = data.getMode() == MobPowerMode.QUESTION ? 0.58D : 0.70D;
+            double damping = data.getMode() == MobPowerMode.QUESTION ? 0.18D : data.getMode() == MobPowerMode.HUNDRED ? 0.48D : 0.70D;
             Vec3 next = new Vec3(
                     current.x * damping + lateral.x,
-                    Math.max(current.y * 0.60D, lift),
+                    Math.max(current.y * (data.getMode() == MobPowerMode.QUESTION ? 0.24D : 0.60D), lift),
                     current.z * damping + lateral.z
             );
 
-            mob.setDeltaMovement(clampHorizontal(next, 0.18D, 0.20D));
+            mob.setDeltaMovement(clampHorizontal(next,
+                    data.getMode() == MobPowerMode.QUESTION ? 0.56D : 0.22D,
+                    data.getMode() == MobPowerMode.QUESTION ? 0.62D : 0.22D));
             mob.fallDistance = 0.0F;
             mob.hurtMarked = true;
+            if (data.getMode() == MobPowerMode.QUESTION) {
+                mob.setTarget(null);
+                mob.getNavigation().stop();
+            }
             affected++;
 
             if (slowed >= MAX_SLOWED_MOBS) {
@@ -173,17 +210,20 @@ public final class MobPsychicFieldService {
             if (data.getMode() != MobPowerMode.QUESTION && data.getPercent() < 40) {
                 continue;
             }
-            if (distanceSq > (radiusSq * 0.50D)) {
+            if (distanceSq > (radiusSq * (data.getMode() == MobPowerMode.QUESTION ? 0.82D : 0.50D))) {
                 continue;
             }
 
-            int duration = cadence + 4;
-            int amplifier = data.getMode() == MobPowerMode.QUESTION || data.getPercent() >= 80 ? 1 : 0;
-            mob.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, duration, amplifier, false, false, false));
+            int duration = cadence + (data.getMode() == MobPowerMode.QUESTION ? 12 : 6);
+            int slowness = data.getMode() == MobPowerMode.QUESTION ? 4 : (data.getMode() == MobPowerMode.HUNDRED || data.getPercent() >= 80 ? 1 : 0);
+            mob.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, duration, slowness, false, false, false));
+            if (data.getMode() == MobPowerMode.QUESTION) {
+                mob.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, duration + 16, 2, false, false, false));
+                mob.addEffect(new MobEffectInstance(MobEffects.LEVITATION, duration, 0, false, false, false));
+            }
             slowed++;
         }
     }
-
     private static boolean shouldRunThisTick(ServerPlayer player, IMobPlayerData data) {
         int cadence = getCadence(data);
         return Math.floorMod(player.tickCount + player.getId(), cadence) == 0;
@@ -195,7 +235,10 @@ public final class MobPsychicFieldService {
 
     private static int getCadence(IMobPlayerData data) {
         if (data.getMode() == MobPowerMode.QUESTION) {
-            return 5;
+            return 1;
+        }
+        if (data.getMode() == MobPowerMode.HUNDRED) {
+            return 3;
         }
 
         int percent = data.getPercent();
@@ -216,18 +259,21 @@ public final class MobPsychicFieldService {
 
     public static int getFieldRadius(IMobPlayerData data) {
         if (data.getMode() == MobPowerMode.QUESTION) {
-            return 32;
+            return 120;
+        }
+        if (data.getMode() == MobPowerMode.HUNDRED) {
+            return 58;
         }
 
         int percent = data.getPercent();
         if (percent >= 80) {
-            return 24;
+            return 32;
         }
         if (percent >= 60) {
-            return 20;
+            return 24;
         }
         if (percent >= 40) {
-            return 16;
+            return 18;
         }
         if (percent >= 20) {
             return 12;
@@ -237,25 +283,33 @@ public final class MobPsychicFieldService {
 
     private static double getProjectileSlowFactor(IMobPlayerData data) {
         if (data.getMode() == MobPowerMode.QUESTION) {
-            return 0.48D;
+            return 0.04D;
+        }
+        if (data.getMode() == MobPowerMode.HUNDRED) {
+            return 0.55D;
         }
         return 0.84D - (0.24D * getFieldStrength(data));
     }
 
     private static double getProjectileCurveStrength(IMobPlayerData data) {
         if (data.getMode() == MobPowerMode.QUESTION) {
-            return 0.030D;
+            return 0.18D;
+        }
+        if (data.getMode() == MobPowerMode.HUNDRED) {
+            return 0.045D;
         }
         return 0.004D + (0.024D * getFieldStrength(data));
     }
 
     private static double getFieldStrength(IMobPlayerData data) {
         if (data.getMode() == MobPowerMode.QUESTION) {
-            return 1.0D;
+            return 1.25D;
+        }
+        if (data.getMode() == MobPowerMode.HUNDRED) {
+            return 0.98D;
         }
         return Math.max(0.0D, Math.min(1.0D, data.getPercent() / 100.0D));
     }
-
     private static Vec3 clampHorizontal(Vec3 velocity, double maxHorizontal, double maxVertical) {
         double horizontalLength = Math.sqrt((velocity.x * velocity.x) + (velocity.z * velocity.z));
         double x = velocity.x;

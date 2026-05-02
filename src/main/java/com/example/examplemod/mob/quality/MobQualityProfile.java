@@ -9,7 +9,10 @@ public record MobQualityProfile(
         double macroRenderDetail,
         double questionCadenceScale,
         double particleScale,
-        double overlayScale
+        double overlayScale,
+        double passiveReactionScale,
+        double chargeScale,
+        double extractionBudgetScale
 ) {
 
     public int scaleCount(int baseValue, int minimum, int maximum) {
@@ -34,6 +37,18 @@ public record MobQualityProfile(
 
     public int scaleParticles(int baseValue, int minimum, int maximum) {
         return Mth.clamp((int) Math.round(baseValue * particleScale), minimum, maximum);
+    }
+
+    public int scalePassiveCount(int baseValue, int minimum, int maximum) {
+        return Mth.clamp((int) Math.round(baseValue * passiveReactionScale), minimum, maximum);
+    }
+
+    public double scaleCharge(double value) {
+        return Math.max(0.40D, value * chargeScale);
+    }
+
+    public double scaleBudget(double value) {
+        return Math.max(1.0D, value * extractionBudgetScale);
     }
 
     public float scaleOverlay(float value) {

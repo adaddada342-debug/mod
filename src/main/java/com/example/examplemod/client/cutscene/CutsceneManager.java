@@ -217,14 +217,6 @@ public final class CutsceneManager {
                 arcMaxDegrees = 25.0f;
             }
 
-            // Subtitle timeline (typed)
-            if (time == 1)   setSubtitle("", 1);
-            if (time == 25)  setSubtitle("NO.", 2);
-            if (time == 55)  setSubtitle("I refuse.", 1);
-            if (time == 120) setSubtitle("So, partner... you're the one shaking the balance of this universe.", 1);
-            if (time == 170) setSubtitle("Your hatred is leaking. I'll stabilize it.", 1);
-            if (time == 205) setSubtitle("", 1);
-
             // Chara stabilize moment: collapse particles inward (170 -> 205)
             if (time >= 170 && time <= 205) {
                 spawnCollapseParticles(mc, player);

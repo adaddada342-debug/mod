@@ -11,21 +11,28 @@ import java.util.function.Supplier;
 public class MobAbilityInputC2SPacket {
 
     private final MobAbilityType abilityType;
+    private final int chargeTicks;
 
-    public MobAbilityInputC2SPacket(MobAbilityType abilityType) {
+    public MobAbilityInputC2SPacket(MobAbilityType abilityType, int chargeTicks) {
         this.abilityType = abilityType;
+        this.chargeTicks = Math.max(0, chargeTicks);
     }
 
     public MobAbilityType getAbilityType() {
         return abilityType;
     }
 
+    public int getChargeTicks() {
+        return chargeTicks;
+    }
+
     public static void encode(MobAbilityInputC2SPacket msg, FriendlyByteBuf buf) {
         buf.writeVarInt(msg.abilityType.getId());
+        buf.writeVarInt(msg.chargeTicks);
     }
 
     public static MobAbilityInputC2SPacket decode(FriendlyByteBuf buf) {
-        return new MobAbilityInputC2SPacket(MobAbilityType.byId(buf.readVarInt()));
+        return new MobAbilityInputC2SPacket(MobAbilityType.byId(buf.readVarInt()), buf.readVarInt());
     }
 
     public static void handle(MobAbilityInputC2SPacket msg, Supplier<NetworkEvent.Context> ctx) {
@@ -35,7 +42,7 @@ public class MobAbilityInputC2SPacket {
             if (player == null) {
                 return;
             }
-            MobAbilityRouter.handleRequest(player, msg.getAbilityType());
+            MobAbilityRouter.handleRequest(player, msg.getAbilityType(), msg.getChargeTicks());
         });
         context.setPacketHandled(true);
     }

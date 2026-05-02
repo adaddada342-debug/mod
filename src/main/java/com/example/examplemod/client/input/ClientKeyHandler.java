@@ -14,6 +14,8 @@ public class ClientKeyHandler {
 
     public static KeyMapping OPEN_STATS_KEY;
     public static KeyMapping CYCLE_ABILITY_KEY;
+    public static KeyMapping OPEN_CHARACTER_SELECT_KEY;
+    public static KeyMapping DEV_EXPLOSION_KEY;
 
     @SubscribeEvent
     public static void onRegisterKeys(RegisterKeyMappingsEvent event) {
@@ -31,5 +33,19 @@ public class ClientKeyHandler {
                 "key.categories.determinant"
         );
         event.register(CYCLE_ABILITY_KEY);
+
+        OPEN_CHARACTER_SELECT_KEY = new KeyMapping(
+                "key.determinant.open_character_select",
+                GLFW.GLFW_KEY_C,
+                "key.categories.determinant"
+        );
+        event.register(OPEN_CHARACTER_SELECT_KEY);
+
+        DEV_EXPLOSION_KEY = new KeyMapping(
+                "key.determinant.dev_explosion",
+                GLFW.GLFW_KEY_P,
+                "key.categories.determinant"
+        );
+        event.register(DEV_EXPLOSION_KEY);
     }
 }

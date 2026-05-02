@@ -1,6 +1,11 @@
 package com.example.examplemod.events;
 
 import com.example.examplemod.Determinant;
+import com.example.examplemod.common.character.PlayerCharacterState;
+import com.example.examplemod.common.chara.CharaDialogueHandler;
+import com.example.examplemod.common.chara.CharaDialogueTrigger;
+import com.example.examplemod.common.chara.CharaExplosionService;
+import com.example.examplemod.network.CharaExplosionS2CPacket;
 import com.example.examplemod.network.ModNetworking;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.nbt.CompoundTag;
@@ -56,7 +61,9 @@ public class VoidLineTrailTicker {
         int trailTicks = data.getInt("det_voidline_trail_ticks");
         if (trailTicks > 0) {
             data.putInt("det_voidline_trail_ticks", trailTicks - 1);
-            spawnChargedLine(level, a, b, width, trailTicks);
+            if (!PlayerCharacterState.isChara(player)) {
+                spawnChargedLine(level, a, b, width, trailTicks);
+            }
         }
 
         // 2) detonation countdown
@@ -95,8 +102,14 @@ public class VoidLineTrailTicker {
                 float shakeStrength = 1.2f * Math.min(1.6f, power);
                 ModNetworking.sendImpactFxToTracking(level, mid, shakeStrength, SHAKE_TICKS, IMPACT_FLASH_TICKS);
 
-                // Instant whole-line flash cue
-                impactLineFlash(level, a, b, power);
+                // Instant whole-line flash cue. Chara clients receive structured VFX packets instead.
+                if (PlayerCharacterState.isChara(player)) {
+                    CharaExplosionService.sendVfx(level, mid, CharaExplosionS2CPacket.Kind.VOID_LINE,
+                            (float) Math.min(24.0D, data.getDouble("det_voidline_detonate_radius")), power, 100);
+                    CharaDialogueHandler.trySpeak(player, CharaDialogueTrigger.VOID_LINE_DETONATE);
+                } else {
+                    impactLineFlash(level, a, b, power);
+                }
 
                 // Make the line tail fade quickly after detonation
                 data.putInt("det_voidline_trail_ticks", Math.min(data.getInt("det_voidline_trail_ticks"), 14));
@@ -110,10 +123,11 @@ public class VoidLineTrailTicker {
         // 3) expanding “firework sphere” bursts along the entire line
         int anim = data.getInt("det_voidline_burst_anim");
         if (anim > 0) {
-            float power = data.contains("det_voidline_burst_power") ? data.getFloat("det_voidline_burst_power") : 2.6f;
-            int tickIndex = BURST_ANIM_TICKS - anim; // 0..end
-
-            runFireworkBurstAnimation(level, a, b, width, power, tickIndex);
+            if (!PlayerCharacterState.isChara(player)) {
+                float power = data.contains("det_voidline_burst_power") ? data.getFloat("det_voidline_burst_power") : 2.6f;
+                int tickIndex = BURST_ANIM_TICKS - anim; // 0..end
+                runFireworkBurstAnimation(level, a, b, width, power, tickIndex);
+            }
 
             data.putInt("det_voidline_burst_anim", anim - 1);
             if (anim - 1 <= 0) {
@@ -131,7 +145,10 @@ public class VoidLineTrailTicker {
                 ? data.getFloat("det_voidline_detonate_damage")
                 : (28.0f); // default
 
-        applyDetonationDamage(level, player, a, b, dmgRadius, dmgAmount);
+        if (data.getInt("det_voidline_detonate_fired") == 1 && data.getInt("det_voidline_damage_done") == 0) {
+            applyDetonationDamage(level, player, a, b, dmgRadius, dmgAmount);
+            data.putInt("det_voidline_damage_done", 1);
+        }
 
 
         // 4) cleanup
@@ -143,6 +160,7 @@ public class VoidLineTrailTicker {
             data.remove("det_voidline_bx"); data.remove("det_voidline_by"); data.remove("det_voidline_bz");
             data.remove("det_voidline_width");
             data.remove("det_voidline_detonate_fired");
+            data.remove("det_voidline_damage_done");
         }
     }
 

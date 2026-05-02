@@ -1,11 +1,15 @@
 package com.example.examplemod.common.tick;
 
 import com.example.examplemod.Determinant;
+import com.example.examplemod.common.chara.CharaDialogueHandler;
+import com.example.examplemod.common.chara.CharaDialogueTrigger;
 import com.example.examplemod.common.combat.DeathRefusalHandler;
 import com.example.examplemod.entity.vfx.DeathRefusalVfxEntity;
 import com.example.examplemod.network.ModNetworking;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -14,9 +18,6 @@ import net.minecraftforge.fml.common.Mod;
 public final class RefusalExplosionTicker {
 
     private static final String TAG_LOOK_LOCK = "death_refusal_look_lock";
-    private static final String TAG_IMPLODE_BOOM = "death_refusal_implode_boom";
-    private static final String SUB_1 = "dr_sub_1";
-    private static final String SUB_2 = "dr_sub_2";
 
     private RefusalExplosionTicker() {}
 
@@ -26,78 +27,69 @@ public final class RefusalExplosionTicker {
         if (!(event.player instanceof ServerPlayer player)) return;
         if (!(player.level() instanceof ServerLevel level)) return;
 
+        tickLookLock(player);
+        tickDeathRefusalSequence(level, player);
+        tickAftermath(player);
+    }
+
+    private static void tickLookLock(ServerPlayer player) {
         int lookLock = player.getPersistentData().getInt(TAG_LOOK_LOCK);
-        if (lookLock > 0) {
-            lookLock--;
-            if (lookLock == 0) {
-                ModNetworking.sendForceLook(player, false, 0f, 0f);
-                player.getPersistentData().remove(TAG_LOOK_LOCK);
-            } else {
-                player.getPersistentData().putInt(TAG_LOOK_LOCK, lookLock);
-            }
+        if (lookLock <= 0) return;
+        lookLock--;
+        if (lookLock == 0) {
+            ModNetworking.sendForceLook(player, false, 0f, 0f);
+            player.getPersistentData().remove(TAG_LOOK_LOCK);
+        } else {
+            player.getPersistentData().putInt(TAG_LOOK_LOCK, lookLock);
         }
+    }
 
-        int delay = DeathRefusalHandler.getDelay(player);
-        if (delay > 0) {
-            delay--;
+    private static void tickDeathRefusalSequence(ServerLevel level, ServerPlayer player) {
+        if (!DeathRefusalHandler.isSequenceActive(player)) return;
 
-            int t = DeathRefusalHandler.EXPLOSION_DELAY - delay;
-            fireSubtitleOnce(player, t, 4, SUB_1, "No.", 1, 20);
-            fireSubtitleOnce(player, t, 14, SUB_2, "I refuse.", 1, 35);
+        int t = DeathRefusalHandler.getSequenceTick(player);
+        player.setDeltaMovement(0.0D, 0.0D, 0.0D);
+        player.hurtMarked = true;
+        player.fallDistance = 0.0f;
+        player.invulnerableTime = Math.max(player.invulnerableTime, 20);
+        player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 8, 4, false, false));
+        player.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 8, 0, false, false));
 
-            if (delay <= 0) {
-                DeathRefusalHandler.setDelay(player, 0);
-                player.getPersistentData().putInt(TAG_IMPLODE_BOOM, DeathRefusalHandler.IMPLODE_TO_BOOM);
-            } else {
-                DeathRefusalHandler.setDelay(player, delay);
-            }
+        if (t == 40) {
+            CharaDialogueHandler.speakCutscene(player, CharaDialogueTrigger.DEATH_REFUSAL_START,
+                    "That result is rejected.", 55);
+        } else if (t == DeathRefusalHandler.MERGE_TICK) {
+            float targetHealth = Math.max(player.getHealth(), player.getMaxHealth() * 0.40f);
+            player.setHealth(Math.min(player.getMaxHealth(), targetHealth));
+            stabilizeVfxEntity(player);
+            CharaDialogueHandler.speakCutscene(player, CharaDialogueTrigger.DEATH_REFUSAL_RISE,
+                    "Everything returns to the point.", 65);
+        } else if (t == 155) {
+            CharaDialogueHandler.speakCutscene(player, CharaDialogueTrigger.DEATH_REFUSAL_RISE,
+                    "The correction is almost complete.", 45);
+        } else if (t == DeathRefusalHandler.EXPLOSION_DELAY) {
+            DeathRefusalHandler.triggerExplosion(player);
+            startShockwaveVfxEntity(player);
+        } else if (t == 205) {
+            ModNetworking.sendCinematicSubtitle(player, "", 1, 0);
+        } else if (t >= DeathRefusalHandler.CUTSCENE_DURATION) {
+            ModNetworking.sendForceLook(player, false, 0f, 0f);
+            ModNetworking.sendCinematicInputLock(player, 0);
+            ModNetworking.sendCinematicBars(player, 0);
+            ModNetworking.sendCinematicSubtitle(player, "", 1, 0);
+            ModNetworking.sendCutscene(player, "", 0);
+            DeathRefusalHandler.finishSequence(player);
             return;
         }
 
-        int boom = player.getPersistentData().getInt(TAG_IMPLODE_BOOM);
-        if (boom > 0) {
-            boom--;
+        DeathRefusalHandler.setSequenceTick(player, t + 1);
+    }
 
-            if (boom == 0) {
-                player.getPersistentData().remove(TAG_IMPLODE_BOOM);
-                clearSubtitleFlags(player);
-
-                ModNetworking.sendForceLook(player, false, 0f, 0f);
-                player.getPersistentData().remove(TAG_LOOK_LOCK);
-
-                DeathRefusalHandler.triggerExplosion(player);
-                startShockwaveVfxEntity(player);
-                ModNetworking.sendImpactFxToTracking(level, player.position(), 1.35f, 12, 6);
-                stabilizeVfxEntity(player);
-            } else {
-                player.getPersistentData().putInt(TAG_IMPLODE_BOOM, boom);
-            }
-            return;
-        }
-
+    private static void tickAftermath(ServerPlayer player) {
         int after = DeathRefusalHandler.getAfter(player);
-        if (after > 0) {
-            after--;
-            DeathRefusalHandler.setAfter(player, after);
-
-            if (after == 0) {
-                clearSubtitleFlags(player);
-            }
-        }
-    }
-
-    private static void fireSubtitleOnce(ServerPlayer player, int t, int atTick,
-                                         String flagKey, String text, int ticksPerChar, int durationTicks) {
-        if (t != atTick) return;
-        if (player.getPersistentData().getBoolean(flagKey)) return;
-
-        player.getPersistentData().putBoolean(flagKey, true);
-        ModNetworking.sendCinematicSubtitle(player, text, ticksPerChar, durationTicks);
-    }
-
-    private static void clearSubtitleFlags(ServerPlayer player) {
-        player.getPersistentData().remove(SUB_1);
-        player.getPersistentData().remove(SUB_2);
+        if (after <= 0) return;
+        after--;
+        DeathRefusalHandler.setAfter(player, after);
     }
 
     private static void stabilizeVfxEntity(ServerPlayer player) {

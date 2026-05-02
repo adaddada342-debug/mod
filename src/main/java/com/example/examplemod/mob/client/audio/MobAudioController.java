@@ -5,6 +5,7 @@ import com.example.examplemod.mob.audio.MobAudioCue;
 import com.example.examplemod.mob.capability.IMobPlayerData;
 import com.example.examplemod.mob.capability.MobCapabilities;
 import com.example.examplemod.mob.capability.MobPowerMode;
+import com.example.examplemod.mob.client.fx.MobCinematicEffects;
 import com.example.examplemod.mob.client.hud.MobPresenceOverlay;
 import com.example.examplemod.mob.client.hud.MobTransformationOverlay;
 import com.example.examplemod.registry.ModSounds;
@@ -43,7 +44,7 @@ public final class MobAudioController {
         switch (cue) {
             case QUESTION_PRIMARY_LOOP -> toggleLoop(cue, ModSounds.MOB_QUESTION_PRIMARY.get(), active, 0.68F, 1.0F);
             case QUESTION_REALITY_BEND_LOOP -> toggleLoop(cue, ModSounds.MOB_QUESTION_REALITY_BEND.get(), active, 0.28F, 1.0F);
-            case DEBRIS_ORBIT_LOOP -> toggleLoop(cue, ModSounds.MOB_DEBRIS_ORBIT_LOOP.get(), active, 0.22F, 1.0F);
+            case DEBRIS_ORBIT_LOOP -> toggleLoop(cue, ModSounds.MOB_DEBRIS_ORBIT_LOOP.get(), active, 0.28F, 0.98F);
             case PERCEPTUAL_DAMPEN_LOOP -> toggleLoop(cue, ModSounds.MOB_PERCEPTUAL_DAMPENING.get(), active, 0.18F, 0.96F);
             case TELEKINETIC_GRAB -> playOneShot(ModSounds.MOB_TELEKINETIC_GRAB.get(), 0.72F, 1.0F);
             case PSYCHIC_IMPLOSION -> playOneShot(ModSounds.MOB_PSYCHIC_IMPLOSION.get(), 0.98F, 0.98F);
@@ -73,21 +74,22 @@ public final class MobAudioController {
         float burst = mix.hundredBurst();
         float questionLayer = mix.questionLayer();
         float pressure = mix.pressure();
+        float accent = mix.cinematicAccent();
 
         for (Map.Entry<MobAudioCue, MobLoopSound> entry : ACTIVE_LOOPS.entrySet()) {
             MobLoopSound loop = entry.getValue();
             if (loop == null || loop.isStopped()) {
                 continue;
             }
-            float volume = getLoopVolume(entry.getKey(), pressure, burst, questionLayer, mix.question());
-            float pitch = getLoopPitch(entry.getKey(), burst, questionLayer, mix.question());
+            float volume = getLoopVolume(entry.getKey(), pressure, burst, questionLayer, accent, mix.question());
+            float pitch = getLoopPitch(entry.getKey(), burst, questionLayer, accent, mix.question());
             loop.setTarget(volume, pitch);
         }
 
-        if (mix.mobActive() || burst > 0.01F || questionLayer > 0.01F) {
-            float ambientFactor = Mth.clamp(1.0F - (pressure * 0.18F) - (burst * 0.12F) - (questionLayer * 0.35F), 0.34F, 1.0F);
-            float weatherFactor = Mth.clamp(1.0F - (pressure * 0.12F) - (burst * 0.08F) - (questionLayer * 0.42F), 0.28F, 1.0F);
-            float blocksFactor = Mth.clamp(1.0F - (pressure * 0.05F) - (burst * 0.05F) - (questionLayer * 0.16F), 0.76F, 1.0F);
+        if (mix.mobActive() || burst > 0.01F || questionLayer > 0.01F || accent > 0.01F) {
+            float ambientFactor = Mth.clamp(1.0F - (pressure * 0.22F) - (burst * 0.18F) - (questionLayer * 0.42F) - (accent * 0.20F), 0.16F, 1.0F);
+            float weatherFactor = Mth.clamp(1.0F - (pressure * 0.16F) - (burst * 0.14F) - (questionLayer * 0.48F) - (accent * 0.24F), 0.14F, 1.0F);
+            float blocksFactor = Mth.clamp(1.0F - (pressure * 0.08F) - (burst * 0.10F) - (questionLayer * 0.22F) - (accent * 0.16F), 0.42F, 1.0F);
             applyCategoryDuck(minecraft, SoundSource.AMBIENT, ambientFactor);
             applyCategoryDuck(minecraft, SoundSource.WEATHER, weatherFactor);
             applyCategoryDuck(minecraft, SoundSource.BLOCKS, blocksFactor);
@@ -133,32 +135,33 @@ public final class MobAudioController {
                 hundred,
                 pressure,
                 MobTransformationOverlay.getHundredBurstStrength(0.0F),
-                MobTransformationOverlay.getQuestionLayerStrength(0.0F)
+                MobTransformationOverlay.getQuestionLayerStrength(0.0F),
+                MobCinematicEffects.getAudioAccent(0.0F)
         );
     }
 
-    private static float getLoopVolume(MobAudioCue cue, float pressure, float burst, float questionLayer, boolean question) {
+    private static float getLoopVolume(MobAudioCue cue, float pressure, float burst, float questionLayer, float accent, boolean question) {
         return switch (cue) {
-            case QUESTION_PRIMARY_LOOP -> 0.60F + (questionLayer * 0.26F);
-            case QUESTION_REALITY_BEND_LOOP -> 0.18F + (questionLayer * 0.16F);
-            case PERCEPTUAL_DAMPEN_LOOP -> 0.12F + (questionLayer * 0.12F);
+            case QUESTION_PRIMARY_LOOP -> 0.60F + (questionLayer * 0.28F) + (accent * 0.06F);
+            case QUESTION_REALITY_BEND_LOOP -> 0.18F + (questionLayer * 0.18F) + (accent * 0.05F);
+            case PERCEPTUAL_DAMPEN_LOOP -> 0.12F + (questionLayer * 0.14F) + (accent * 0.04F);
             case DEBRIS_ORBIT_LOOP -> {
-                float value = 0.16F + (pressure * 0.06F) + (burst * 0.10F);
+                float value = 0.18F + (pressure * 0.14F) + (burst * 0.20F) + (accent * 0.12F);
                 if (question) {
-                    value -= 0.03F;
+                    value -= 0.02F;
                 }
-                yield Mth.clamp(value, 0.12F, 0.30F);
+                yield Mth.clamp(value, 0.14F, 0.42F);
             }
             default -> 0.25F;
         };
     }
 
-    private static float getLoopPitch(MobAudioCue cue, float burst, float questionLayer, boolean question) {
+    private static float getLoopPitch(MobAudioCue cue, float burst, float questionLayer, float accent, boolean question) {
         return switch (cue) {
-            case QUESTION_PRIMARY_LOOP -> question ? 0.94F : 1.0F;
-            case QUESTION_REALITY_BEND_LOOP -> 0.94F - (questionLayer * 0.04F);
-            case PERCEPTUAL_DAMPEN_LOOP -> 0.92F - (questionLayer * 0.03F);
-            case DEBRIS_ORBIT_LOOP -> 0.98F - (questionLayer * 0.03F) + (burst * 0.02F);
+            case QUESTION_PRIMARY_LOOP -> question ? 0.92F - (accent * 0.02F) : 1.0F;
+            case QUESTION_REALITY_BEND_LOOP -> 0.94F - (questionLayer * 0.05F) - (accent * 0.02F);
+            case PERCEPTUAL_DAMPEN_LOOP -> 0.92F - (questionLayer * 0.04F) - (accent * 0.02F);
+            case DEBRIS_ORBIT_LOOP -> 0.98F - (questionLayer * 0.03F) + (burst * 0.02F) - (accent * 0.02F);
             default -> 1.0F;
         };
     }
@@ -228,7 +231,8 @@ public final class MobAudioController {
                                  boolean hundred,
                                  float pressure,
                                  float hundredBurst,
-                                 float questionLayer) {}
+                                 float questionLayer,
+                                 float cinematicAccent) {}
 
     private static final class MobLoopSound extends AbstractTickableSoundInstance {
 
@@ -268,7 +272,7 @@ public final class MobAudioController {
 
         private void setTarget(float volume, float pitch) {
             this.targetVolume = Mth.clamp(volume, 0.0F, Math.max(1.0F, baseVolume + 0.4F));
-            this.targetPitch = Mth.clamp(pitch, basePitch - 0.18F, basePitch + 0.10F);
+            this.targetPitch = Mth.clamp(pitch, basePitch - 0.22F, basePitch + 0.12F);
         }
 
         private void stopLoop() {

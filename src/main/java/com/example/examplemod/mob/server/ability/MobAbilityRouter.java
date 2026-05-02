@@ -30,8 +30,8 @@ public final class MobAbilityRouter {
 
     private MobAbilityRouter() {}
 
-    public static void handleRequest(ServerPlayer player, MobAbilityType abilityType) {
-        MobStateAccess.get(player).ifPresent(data -> handleRequest(player, data, abilityType));
+    public static void handleRequest(ServerPlayer player, MobAbilityType abilityType, int chargeTicks) {
+        MobStateAccess.get(player).ifPresent(data -> handleRequest(player, data, abilityType, chargeTicks));
     }
 
     public static void tick(ServerPlayer player, IMobPlayerData data) {
@@ -47,6 +47,8 @@ public final class MobAbilityRouter {
 
         state.tickCooldowns();
         MobTelekineticGrabAbility.tick(player, data, state);
+        MobPsychicCrushAbility.tick(player, data, state);
+        MobRepulsionWaveAbility.tick(player, data, state);
         MobPsychicImplosionAbility.tick(player, data, state);
         MobPsychicBarrageAbility.tick(player, data, state);
 
@@ -62,8 +64,11 @@ public final class MobAbilityRouter {
         }
 
         MobTelekineticGrabAbility.cleanup(player, state);
+        state.crushState = null;
+        state.repulsionState = null;
         state.implosionState = null;
         state.barrageState = null;
+        state.slammedTargets.clear();
     }
 
     public static void cleanupForOwner(UUID ownerUuid) {
@@ -73,8 +78,11 @@ public final class MobAbilityRouter {
         }
 
         MobTelekineticGrabAbility.cleanup(state);
+        state.crushState = null;
+        state.repulsionState = null;
         state.implosionState = null;
         state.barrageState = null;
+        state.slammedTargets.clear();
     }
 
     public static void clearAll() {
@@ -143,21 +151,22 @@ public final class MobAbilityRouter {
         return entity != null && !entity.isRemoved() && targetState.entityUuid.equals(entity.getUUID());
     }
 
-    private static void handleRequest(ServerPlayer player, IMobPlayerData data, MobAbilityType abilityType) {
+    private static void handleRequest(ServerPlayer player, IMobPlayerData data, MobAbilityType abilityType, int chargeTicks) {
         if (!data.isMobActive()) {
-            sendActionbar(player, "Psychic pressure is dormant. Danger, damage, and power use will raise your %." );
+            sendActionbar(player, "Psychic pressure is dormant. Danger, damage, and power use will raise your %.");
             return;
         }
 
         int effectivePercent = getEffectivePercent(data);
         if (!abilityType.isUnlockedAt(effectivePercent)) {
-            sendActionbar(player, abilityType.getDisplayName() + " unlocks at " + abilityType.getRequiredPercent() + "%.");
+            sendActionbar(player, abilityType.getDisplayName() + " unlocks at " + abilityType.getRequiredPercent() + "%." );
             return;
         }
 
         OwnerState state = OWNER_STATES.computeIfAbsent(player.getUUID(), ignored -> new OwnerState());
+        state.clearActionFeedback();
+
         boolean hadHeldMass = abilityType == MobAbilityType.TERRAIN_UPLIFT && MobTerrainUpliftAbility.hasHeldMass(player);
-        boolean hadGrabTargets = state.grabState != null && !state.grabState.targets.isEmpty();
         int cooldown = state.getCooldown(abilityType);
         boolean bypassCooldown = abilityType == MobAbilityType.TERRAIN_UPLIFT && hadHeldMass;
         if (!bypassCooldown && cooldown > 0) {
@@ -168,14 +177,15 @@ public final class MobAbilityRouter {
         boolean executed = switch (abilityType) {
             case TELEKINETIC_GRAB -> MobTelekineticGrabAbility.execute(player, data, state);
             case PSYCHIC_CRUSH -> MobPsychicCrushAbility.execute(player, data, state);
-            case TERRAIN_UPLIFT -> MobTerrainUpliftAbility.execute(player, data, state);
+            case TERRAIN_UPLIFT -> MobTerrainUpliftAbility.execute(player, data, state, chargeTicks);
             case REPULSION_WAVE -> MobRepulsionWaveAbility.execute(player, data, state);
             case PSYCHIC_IMPLOSION -> MobPsychicImplosionAbility.execute(player, data, state);
             case PSYCHIC_BARRAGE -> MobPsychicBarrageAbility.execute(player, data, state);
         };
 
+        String actionFeedback = state.consumeActionFeedback();
         if (!executed) {
-            sendActionbar(player, getFailureMessage(abilityType, state));
+            sendActionbar(player, actionFeedback != null ? actionFeedback : getFailureMessage(abilityType, state));
             if (state.isEmpty()) {
                 OWNER_STATES.remove(player.getUUID());
             }
@@ -188,10 +198,8 @@ public final class MobAbilityRouter {
         state.setCooldown(abilityType, cooldownTicks);
         MobSurvivalProgressionService.onAbilityUsed(player, data, abilityType);
 
-        if (abilityType == MobAbilityType.TERRAIN_UPLIFT && !hadHeldMass && MobTerrainUpliftAbility.hasHeldMass(player)) {
-            sendActionbar(player, "Terrain suspended. Press G again to launch it.");
-        } else if (abilityType == MobAbilityType.TELEKINETIC_GRAB && !hadGrabTargets && state.grabState != null && !state.grabState.targets.isEmpty()) {
-            sendActionbar(player, "Target seized. Press G again to throw, or look down to slam.");
+        if (actionFeedback != null) {
+            sendActionbar(player, actionFeedback);
         }
 
         Determinant.LOGGER.debug("Mob ability {} executed by {}", abilityType.name(), player.getScoreboardName());
@@ -210,10 +218,16 @@ public final class MobAbilityRouter {
 
     private static String getFailureMessage(MobAbilityType abilityType, OwnerState state) {
         return switch (abilityType) {
-            case TELEKINETIC_GRAB -> "No valid target in front of you to seize.";
-            case PSYCHIC_CRUSH -> "Nothing close enough is under enough pressure to crush.";
-            case TERRAIN_UPLIFT -> "No stable terrain in view can be torn free right now.";
-            case REPULSION_WAVE -> "Nothing nearby is resisting you enough to repel.";
+            case TELEKINETIC_GRAB -> state.grabState != null && !state.grabState.targets.isEmpty()
+                    ? "Your current grip is already committed. Throw or slam what you hold first."
+                    : "No valid target in front of you to seize.";
+            case PSYCHIC_CRUSH -> state.crushState != null
+                    ? "Psychic pressure is already folding inward."
+                    : "Nothing close enough is under enough pressure to crush.";
+            case TERRAIN_UPLIFT -> "No coherent terrain answered that pull.";
+            case REPULSION_WAVE -> state.repulsionState != null
+                    ? "Pressure is already coiling for release."
+                    : "Nothing nearby is resisting you enough to repel.";
             case PSYCHIC_IMPLOSION -> state.implosionState != null
                     ? "Psychic Implosion is already active."
                     : "Space will not collapse there yet.";
@@ -237,7 +251,11 @@ public final class MobAbilityRouter {
 
     static final class OwnerState {
         private final EnumMap<MobAbilityType, Integer> cooldowns = new EnumMap<>(MobAbilityType.class);
+        final List<SlammedTarget> slammedTargets = new ArrayList<>();
+        private String actionFeedback;
         GrabState grabState;
+        CrushState crushState;
+        RepulsionState repulsionState;
         ImplosionState implosionState;
         BarrageState barrageState;
 
@@ -249,6 +267,20 @@ public final class MobAbilityRouter {
             if (ticks > 0) {
                 cooldowns.put(abilityType, ticks);
             }
+        }
+
+        void setActionFeedback(String actionFeedback) {
+            this.actionFeedback = actionFeedback;
+        }
+
+        private String consumeActionFeedback() {
+            String message = actionFeedback;
+            actionFeedback = null;
+            return message;
+        }
+
+        private void clearActionFeedback() {
+            actionFeedback = null;
         }
 
         private void tickCooldowns() {
@@ -266,13 +298,15 @@ public final class MobAbilityRouter {
 
         private boolean isEmpty() {
             boolean noGrabTargets = grabState == null || grabState.targets.isEmpty();
-            return cooldowns.isEmpty() && noGrabTargets && implosionState == null && barrageState == null;
+            return cooldowns.isEmpty() && noGrabTargets && slammedTargets.isEmpty()
+                    && crushState == null && repulsionState == null && implosionState == null && barrageState == null;
         }
     }
 
     static final class GrabState {
         final List<GrabbedTarget> targets = new ArrayList<>();
         final double holdDistance;
+        int ageTicks;
 
         GrabState(double holdDistance) {
             this.holdDistance = holdDistance;
@@ -291,15 +325,53 @@ public final class MobAbilityRouter {
         }
     }
 
+    static final class SlammedTarget {
+        final int entityId;
+        final UUID entityUuid;
+        final long expireGameTime;
+
+        SlammedTarget(int entityId, UUID entityUuid, long expireGameTime) {
+            this.entityId = entityId;
+            this.entityUuid = entityUuid;
+            this.expireGameTime = expireGameTime;
+        }
+    }
+
+    static final class CrushState {
+        final List<Integer> entityIds = new ArrayList<>();
+        final boolean grabbedFollowUp;
+        final double scale;
+        final float damage;
+        long releaseGameTime;
+
+        CrushState(boolean grabbedFollowUp, double scale, float damage) {
+            this.grabbedFollowUp = grabbedFollowUp;
+            this.scale = scale;
+            this.damage = damage;
+        }
+    }
+
+    static final class RepulsionState {
+        final double scale;
+        long releaseGameTime;
+
+        RepulsionState(double scale) {
+            this.scale = scale;
+        }
+    }
+
     static final class ImplosionState {
         final Vec3 center;
         final double radius;
+        final long warmupEndGameTime;
         final long expireGameTime;
         long nextPulseGameTime;
+        boolean climaxTriggered;
 
-        ImplosionState(Vec3 center, double radius, long expireGameTime) {
+        ImplosionState(Vec3 center, double radius, long warmupEndGameTime, long expireGameTime) {
             this.center = center;
             this.radius = radius;
+            this.warmupEndGameTime = warmupEndGameTime;
             this.expireGameTime = expireGameTime;
             this.nextPulseGameTime = 0L;
         }
@@ -307,10 +379,12 @@ public final class MobAbilityRouter {
 
     static final class BarrageState {
         final List<Integer> entityIds = new ArrayList<>();
+        final int totalHits;
         int hitsRemaining;
         long nextHitGameTime;
 
         BarrageState(int hitsRemaining) {
+            this.totalHits = hitsRemaining;
             this.hitsRemaining = hitsRemaining;
         }
     }

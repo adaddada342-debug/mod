@@ -2,6 +2,7 @@ package com.example.examplemod.client.events;
 
 import com.example.examplemod.Determinant;
 import com.example.examplemod.client.gui.StatsScreen;
+import com.example.examplemod.client.gui.CharacterSelectScreen;
 import com.example.examplemod.client.hud.ImpactFlashOverlay;
 import com.example.examplemod.client.input.ClientKeyHandler;
 import net.minecraft.client.Minecraft;
@@ -25,6 +26,10 @@ public final class ClientEvents {
 
         if (ClientKeyHandler.OPEN_STATS_KEY != null && ClientKeyHandler.OPEN_STATS_KEY.consumeClick()) {
             mc.setScreen(new StatsScreen());
+        }
+
+        if (ClientKeyHandler.OPEN_CHARACTER_SELECT_KEY != null && ClientKeyHandler.OPEN_CHARACTER_SELECT_KEY.consumeClick()) {
+            mc.setScreen(new CharacterSelectScreen());
         }
     }
 

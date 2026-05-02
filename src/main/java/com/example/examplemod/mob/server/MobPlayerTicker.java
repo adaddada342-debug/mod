@@ -40,15 +40,17 @@ public final class MobPlayerTicker {
             MobAbilityRouter.cleanupForOwner(player);
             MobDebrisController.cleanupForOwner(player);
             MobMacroChunkController.cleanupForOwner(player);
+            MobExtractionPressureService.cleanupForOwner(player);
             return;
         }
 
+        MobTransformationController.tick(player, data);
+        MobExtractionPressureService.tick(player, data, MobTransformationController.getQuestionPhase(player));
         MobPsychicFieldService.tick(player, data);
         MobPresenceService.tick(player, data);
         MobDebrisController.tickOwner(player, data);
         MobMacroChunkController.tickOwner(player, data);
         MobAbilityRouter.tick(player, data);
-        MobTransformationController.tick(player, data);
         MobAudioSyncController.tick(player, data);
     }
 }

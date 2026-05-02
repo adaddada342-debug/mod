@@ -3,6 +3,11 @@ package com.example.examplemod.common.item;
 import com.example.examplemod.Determinant;
 import com.example.examplemod.abilities.KnifeFinishers;
 import com.example.examplemod.abilities.SpecialHellAbility;
+import com.example.examplemod.common.character.PlayerCharacterState;
+import com.example.examplemod.common.chara.CharaAbsoluteMode;
+import com.example.examplemod.common.chara.CharaDialogueHandler;
+import com.example.examplemod.common.chara.CharaDialogueTrigger;
+import com.example.examplemod.common.chara.CharaStyleHandler;
 import com.example.examplemod.common.combat.DeterminantIFrames;
 import com.example.examplemod.common.combat.ImpactFlashRules;
 import com.example.examplemod.common.combat.UndertaleRuntimeCleanup;
@@ -90,10 +95,10 @@ public class RealKnifeItem extends SwordItem implements GeoItem {
 
     public static void showAbilityActionBarStatic(ServerPlayer player, int index, int lv) {
         String[] names = {
-                "LV 5  – Dash Slash",
-                "LV 10 – Soul Reaver",
-                "LV 15 – Void Line",
-                "LV 20 – Special Hell"
+                "LV 5 - ERASURE STEP",
+                "LV 10 - SOUL REAVER",
+                "LV 15 - VOID LINE",
+                "LV 20 - SPECIAL HELL"
         };
 
         boolean unlocked =
@@ -210,6 +215,7 @@ public class RealKnifeItem extends SwordItem implements GeoItem {
 
         // Server-side only (client shouldn't decide kills/big hits)
         if (!attacker.level().isClientSide && attacker instanceof ServerPlayer player && target.isAlive()) {
+            if (!PlayerCharacterState.isChara(player)) return base;
             ServerLevel sl = player.serverLevel();
 
             // ✅ Combo step advances on hit; client uses it for VFX only
@@ -218,6 +224,9 @@ public class RealKnifeItem extends SwordItem implements GeoItem {
                     PacketDistributor.PLAYER.with(() -> player),
                     new KnifeSlashComboS2CPacket(comboStep)
             );
+            CharaStyleHandler.addStyle(player, comboStep >= COMBO_MAX ? 8 : 3,
+                    comboStep >= COMBO_MAX ? "FINISHER" : "HIT");
+            CharaDialogueHandler.trySpeak(player, CharaDialogueTrigger.COMBAT_HIT);
 
             int lv = player.getPersistentData().getInt(TAG_LV);
 
@@ -306,6 +315,14 @@ public class RealKnifeItem extends SwordItem implements GeoItem {
         if (!(player instanceof ServerPlayer sPlayer)) return InteractionResultHolder.pass(stack);
         if (!(level instanceof ServerLevel sLevel)) return InteractionResultHolder.pass(stack);
 
+        if (!PlayerCharacterState.isChara(sPlayer)) {
+            sPlayer.displayClientMessage(Component.literal("Choose first.").withStyle(ChatFormatting.DARK_RED), true);
+            if (!PlayerCharacterState.hasSelected(sPlayer)) {
+                PlayerCharacterState.requestSelection(sPlayer);
+            }
+            return InteractionResultHolder.sidedSuccess(stack, false);
+        }
+
         CompoundTag data = sPlayer.getPersistentData();
         int lv = data.getInt(TAG_LV);
 
@@ -342,7 +359,9 @@ public class RealKnifeItem extends SwordItem implements GeoItem {
                     doDashSlashStart(sLevel, sPlayer, lv);
                 }
 
-                data.putLong(TAG_ABILITY_CD, now + 20 * 4);
+                data.putLong(TAG_ABILITY_CD, now + scaledCooldown(sPlayer, 20 * 4));
+                CharaStyleHandler.addStyle(sPlayer, 8, "ERASURE");
+                CharaDialogueHandler.trySpeak(sPlayer, CharaDialogueTrigger.ERASURE_STEP);
             }
 
             case ABILITY_SOUL_REAVER -> {
@@ -352,6 +371,7 @@ public class RealKnifeItem extends SwordItem implements GeoItem {
                             Component.literal("Get closer.").withStyle(ChatFormatting.DARK_RED),
                             true
                     );
+                    CharaDialogueHandler.trySpeak(sPlayer, CharaDialogueTrigger.SOUL_REAVER_FAIL);
                     return InteractionResultHolder.sidedSuccess(stack, false);
                 }
 
@@ -403,18 +423,23 @@ public class RealKnifeItem extends SwordItem implements GeoItem {
                     sLevel.addFreshEntity(actor);
                 }
 
-                data.putLong(TAG_ABILITY_CD, now + 20 * 8);
+                data.putLong(TAG_ABILITY_CD, now + scaledCooldown(sPlayer, 20 * 8));
+                CharaStyleHandler.addStyle(sPlayer, 12, "REAVER");
+                CharaDialogueHandler.trySpeak(sPlayer, CharaDialogueTrigger.SOUL_REAVER);
             }
 
             case ABILITY_VOID_LINE -> {
                 doVoidLineSlash(sLevel, sPlayer, lv);
-                data.putLong(TAG_ABILITY_CD, now + 20 * 10);
+                data.putLong(TAG_ABILITY_CD, now + scaledCooldown(sPlayer, 20 * 10));
+                CharaStyleHandler.addStyle(sPlayer, 12, "VOID LINE");
+                CharaDialogueHandler.trySpeak(sPlayer, CharaDialogueTrigger.VOID_LINE_CAST);
             }
 
             case ABILITY_SPECIAL_HELL -> {
                 if (lv >= 20) {
                     SpecialHellAbility.start(sLevel, sPlayer, lv);
-                    data.putLong(TAG_ABILITY_CD, now + 20 * 25);
+                    data.putLong(TAG_ABILITY_CD, now + scaledCooldown(sPlayer, 20 * 25));
+                    CharaStyleHandler.addStyle(sPlayer, 25, "SPECIAL HELL");
                 }
             }
         }
@@ -436,10 +461,10 @@ public class RealKnifeItem extends SwordItem implements GeoItem {
 
     private void showAbilityActionBar(ServerPlayer player, int index, int lv) {
         String[] names = {
-                "LV 5  – Dash Slash",
-                "LV 10 – Soul Reaver",
-                "LV 15 – Void Line",
-                "LV 20 – Special Hell"
+                "LV 5 - ERASURE STEP",
+                "LV 10 - SOUL REAVER",
+                "LV 15 - VOID LINE",
+                "LV 20 - SPECIAL HELL"
         };
 
         boolean unlocked =
@@ -568,6 +593,9 @@ public class RealKnifeItem extends SwordItem implements GeoItem {
         data.putDouble("det_voidline_detonate_radius", 4.5 * 3.0);           // big tube (SCALE 3)
         data.putFloat("det_voidline_detonate_damage", 45.0f + 6.0f * lv);     // deadly
         data.putFloat("det_voidline_detonate_power", 2.8f);                   // bigger VFX + shake
+        data.putInt("det_voidline_damage_done", 0);
+
+        ModNetworking.sendCharaVoidLineFxToTracking(level, start, end, (float) width, delayTicks, 18, 2.8f);
 
         // “promise” sound now, payoff later
         level.playSound(null, player.getX(), player.getY(), player.getZ(),
@@ -705,6 +733,13 @@ public class RealKnifeItem extends SwordItem implements GeoItem {
         level.sendParticles(ParticleTypes.EXPLOSION, center.x, center.y, center.z, 1, 0, 0, 0, 0);
         level.playSound(null, center.x, center.y, center.z,
                 SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 1.0f, 0.7f);
+    }
+
+    private static long scaledCooldown(ServerPlayer player, int ticks) {
+        if (CharaAbsoluteMode.isActive(player)) {
+            return Math.max(10, Math.round(ticks * 0.35f));
+        }
+        return ticks;
     }
 }
 

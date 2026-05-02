@@ -2,5 +2,10 @@
   "itemGroup.determinant.example_tab": "Determinant",
   "key.categories.determinant.mob": "Determinant: Mob Psychic",
   "key.determinant.mob_cycle_ability": "Cycle Mob Ability",
-  "key.determinant.mob_activate_ability": "Use Mob Ability"
+  "key.determinant.mob_activate_ability": "Use Mob Ability",
+  "key.categories.determinant": "Determinant",
+  "key.determinant.open_stats": "Open Stats",
+  "key.determinant.cycle_ability": "Cycle Chara Ability",
+  "key.determinant.open_character_select": "Open Character Select",
+  "key.determinant.dev_explosion": "Test Chara Explosion"
 }

@@ -1,7 +1,10 @@
 package com.example.examplemod.client.events;
 
 import com.example.examplemod.Determinant;
+import com.example.examplemod.common.character.PlayerCharacterState;
+import com.example.examplemod.common.chara.CharaStyleHandler;
 import com.example.examplemod.common.combat.DeterminantIFrames;
+import com.example.examplemod.common.combat.PlayerLVHandler;
 import com.example.examplemod.common.combat.UndertaleRuntimeCleanup;
 import com.example.examplemod.network.ModNetworking;
 import net.minecraft.core.particles.ParticleTypes;
@@ -58,6 +61,13 @@ public class GrabReleaseTicker {
             Vec3 launch = look.scale(2.6).add(0, 0.95, 0);
             target.setDeltaMovement(launch);
             target.hurtMarked = true;
+
+            if (PlayerCharacterState.isChara(player)) {
+                float damage = 8.0F + PlayerLVHandler.getLV(player) * 1.2F;
+                target.hurt(sl.damageSources().playerAttack(player), damage);
+                player.heal(Math.min(8.0F, damage * 0.18F));
+                CharaStyleHandler.addStyle(player, 12, "REAVER");
+            }
 
             Vec3 p = target.position().add(0, target.getBbHeight() * 0.6, 0);
             sl.sendParticles(ParticleTypes.EXPLOSION, p.x, p.y, p.z, 1, 0, 0, 0, 0);

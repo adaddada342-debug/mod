@@ -8,8 +8,10 @@ public final class MobTerrainUpliftAbility {
 
     private MobTerrainUpliftAbility() {}
 
-    public static boolean execute(ServerPlayer player, IMobPlayerData data, MobAbilityRouter.OwnerState state) {
-        return MobMacroChunkController.activate(player, data);
+    public static boolean execute(ServerPlayer player, IMobPlayerData data, MobAbilityRouter.OwnerState state, int chargeTicks) {
+        MobMacroChunkController.ActivationResult result = MobMacroChunkController.activate(player, data, chargeTicks);
+        state.setActionFeedback(result.message());
+        return result.success();
     }
 
     public static boolean hasHeldMass(ServerPlayer player) {

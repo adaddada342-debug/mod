@@ -1,5 +1,9 @@
 package com.example.examplemod.abilities;
 
+import com.example.examplemod.common.character.PlayerCharacterState;
+import com.example.examplemod.common.chara.CharaDialogueHandler;
+import com.example.examplemod.common.chara.CharaDialogueTrigger;
+import com.example.examplemod.common.chara.CharaExplosionService;
 import com.example.examplemod.entity.SpecialHellZoneEntity;
 import com.example.examplemod.integration.CmdCamUtil;
 import com.example.examplemod.network.ModNetworking;
@@ -81,6 +85,7 @@ public class SpecialHellAbility {
     private static final int CUTSCENE_MS = 3000;
 
     public static void start(ServerLevel level, ServerPlayer caster, int lv) {
+        if (!PlayerCharacterState.isChara(caster)) return;
         CompoundTag data = caster.getPersistentData();
         if (data.getBoolean(HELL_ACTIVE)) return;
 
@@ -118,6 +123,7 @@ public class SpecialHellAbility {
 
         level.playSound(null, cx, cy, cz, SoundEvents.PLAYER_ATTACK_STRONG, SoundSource.PLAYERS, 1.4f, 0.65f);
         level.sendParticles(ParticleTypes.CRIT, cx, cy + 0.1, cz, 25, 0.4, 0.05, 0.4, 0.2);
+        CharaDialogueHandler.trySpeak(caster, CharaDialogueTrigger.SPECIAL_HELL_START);
 
         LivingEntity pinned = findNearestInRadius(level, caster, cx, cy, cz, STAB_RADIUS);
         if (pinned != null) {
@@ -134,6 +140,10 @@ public class SpecialHellAbility {
     public static void tick(ServerLevel level, ServerPlayer caster) {
         CompoundTag data = caster.getPersistentData();
         if (!data.getBoolean(HELL_ACTIVE)) return;
+        if (!PlayerCharacterState.isChara(caster)) {
+            forceCleanup(level, caster);
+            return;
+        }
 
         applyIFrames(caster);
         caster.setRemainingFireTicks(0);
@@ -338,15 +348,12 @@ public class SpecialHellAbility {
                     // Your existing shake/flash system (keep this)
                     ModNetworking.sendImpactFxToTracking(level, center, 3.0f, 14, 2);
 
-                    // Layered explosion VFX (server-side particles)
-                    spawnExplosionBurst(level, center, RADIUS);
+                    // Layered explosion VFX is client-managed; server keeps gameplay authoritative.
+                    CharaExplosionService.sendSpecialHellVfx(level, center);
+                    CharaDialogueHandler.trySpeak(caster, CharaDialogueTrigger.SPECIAL_HELL_ERUPT, true);
 
                     // Damage + debris
                     doEruptionDamage(level, caster, data, cx, cy, cz);
-                    spawnDebrisBurst(level, center, 11.0);
-
-                    // Start aftershock particles (few ticks)
-                    data.putInt(HELL_EXPLOSION_VFX_T, 0);
                 }
 
                 if (t >= ERUPT_HOLD_TICKS) {

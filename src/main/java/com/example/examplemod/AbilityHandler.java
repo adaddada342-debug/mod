@@ -1,6 +1,7 @@
 package com.example.examplemod;
 
 import com.example.examplemod.common.combat.PlayerLVHandler;
+import com.example.examplemod.common.character.PlayerCharacterState;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -45,6 +46,7 @@ public class AbilityHandler {
 
         Level lvl = player.level();
         if (!(lvl instanceof ServerLevel level)) return;
+        if (!PlayerCharacterState.isChara(player)) return;
 
         if (event instanceof PlayerInteractEvent.RightClickBlock blockEvent && blockEvent.getHand() != net.minecraft.world.InteractionHand.MAIN_HAND) return;
         if (event instanceof PlayerInteractEvent.RightClickEmpty emptyEvent && emptyEvent.getHand() != net.minecraft.world.InteractionHand.MAIN_HAND) return;

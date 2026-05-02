@@ -3,7 +3,7 @@ package com.example.examplemod.mob.ability;
 public enum MobAbilityType {
     TELEKINETIC_GRAB("Telekinetic Grab", 20, "Press G to seize targets ahead. Press G again to throw, or look down to slam."),
     PSYCHIC_CRUSH("Psychic Crush", 20, "Press G near seized or close targets to compress them with psychic pressure."),
-    TERRAIN_UPLIFT("Macro Telekinesis", 0, "Press G to rip terrain free. Press G again to launch the suspended mass."),
+    TERRAIN_UPLIFT("Macro Telekinesis", 0, "Hold G to charge a larger lift. Release to tear terrain free, then press G again to launch it."),
     REPULSION_WAVE("Repulsion Wave", 20, "Press G to blast nearby threats and loose debris away from you."),
     PSYCHIC_IMPLOSION("Psychic Implosion", 60, "Press G to collapse nearby space into a temporary gravity knot."),
     PSYCHIC_BARRAGE("Psychic Barrage", 40, "Press G to hammer targets with rapid invisible impacts.");

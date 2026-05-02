@@ -1,6 +1,7 @@
 package com.example.examplemod.common.combat;
 
 import com.example.examplemod.Determinant;
+import com.example.examplemod.common.character.PlayerCharacterState;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -23,6 +24,7 @@ public class PlayerLVHandler {
      */
 
     public static int getLV(ServerPlayer player) {
+        if (!PlayerCharacterState.isChara(player)) return 0;
         CompoundTag data = player.getPersistentData();
         int lv = data.getInt(TAG_LV);
         if (lv < MIN_LV) {
@@ -37,10 +39,17 @@ public class PlayerLVHandler {
     }
 
     public static int getXP(ServerPlayer player) {
+        if (!PlayerCharacterState.isChara(player)) return 0;
         return player.getPersistentData().getInt(TAG_XP);
     }
 
     public static void setLV(ServerPlayer player, int value) {
+        if (!PlayerCharacterState.isChara(player)) {
+            player.getPersistentData().putInt(TAG_LV, 0);
+            player.getPersistentData().putInt(TAG_XP, 0);
+            PlayerCharacterState.reapplyCharacterStats(player);
+            return;
+        }
         int clamped = Math.max(MIN_LV, Math.min(MAX_LV, value));
         CompoundTag data = player.getPersistentData();
         data.putInt(TAG_LV, clamped);
@@ -62,6 +71,7 @@ public class PlayerLVHandler {
      * Add kill XP. Call this whenever the player kills something.
      */
     public static void addKillXP(ServerPlayer player, int amount) {
+        if (!PlayerCharacterState.isChara(player)) return;
         int lv = getLV(player);
         if (lv >= MAX_LV) {
             return; // already capped
@@ -130,6 +140,7 @@ public class PlayerLVHandler {
      * Adjust this to fit your design.
      */
     public static void updateStats(ServerPlayer player, int lv) {
+        if (!PlayerCharacterState.isChara(player)) return;
         // Clamp
         lv = Math.max(MIN_LV, Math.min(MAX_LV, lv));
 

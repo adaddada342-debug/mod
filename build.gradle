@@ -16,6 +16,10 @@ base {
 // 1.20.1 uses Java 17
 java.toolchain.languageVersion = JavaLanguageVersion.of(17)
 
+tasks.withType(org.gradle.api.tasks.compile.JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
 println "Java: ${System.getProperty 'java.version'}, JVM: ${System.getProperty 'java.vm.version'} (${System.getProperty 'java.vendor'}), Arch: ${System.getProperty 'os.arch'}"
 
 minecraft {
@@ -85,15 +89,11 @@ repositories {
 dependencies {
     minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
 
-    // GeckoLib for Forge 1.20.1
     implementation fg.deobf("software.bernie.geckolib:geckolib-forge-1.20.1:4.7")
-
-    // Aperture API (you already added this)
     implementation fg.deobf("curse.maven:aperture-api-1350829:7033663")
-
-    // ✅ CMDCam (Forge 1.20.1) — dev-friendly (remapped) via FG
     implementation fg.deobf("curse.maven:cmdcam-251244:6099081")
-
-    // ✅ CreativeCore (required by CMDCam) — dev-friendly (remapped) via FG
     implementation fg.deobf("curse.maven:creativecore-257814:6383884")
+
+    runtimeOnly fg.deobf("curse.maven:photon-871522:7501597")
+    runtimeOnly fg.deobf("curse.maven:ldlib-626676:7339338")
 }

@@ -1,9 +1,16 @@
 package com.example.examplemod.common.combat;
 
 import com.example.examplemod.Determinant;
+import com.example.examplemod.common.character.PlayerCharacterState;
+import com.example.examplemod.common.chara.CharaAbsoluteMode;
+import com.example.examplemod.common.chara.CharaDialogueHandler;
+import com.example.examplemod.common.chara.CharaDialogueTrigger;
+import com.example.examplemod.common.chara.CharaExplosionService;
+import com.example.examplemod.common.chara.CharaStyleHandler;
 import com.example.examplemod.entity.vfx.DeathRefusalVfxEntity;
 import com.example.examplemod.network.ModNetworking;
 import com.example.examplemod.registry.ModEntities;
+import com.example.examplemod.registry.ModSounds;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -21,7 +28,9 @@ import java.util.UUID;
 @Mod.EventBusSubscriber(modid = Determinant.MODID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class DeathRefusalHandler {
 
-    private static final String TAG_USED = "death_refusal_used";
+    public static final String TAG_USED = "death_refusal_used";
+    private static final String TAG_ACTIVE = "death_refusal_active";
+    private static final String TAG_SEQUENCE_T = "death_refusal_sequence_t";
     private static final String TAG_DELAY = "death_refusal_delay";
     private static final String TAG_ULT = "death_refusal_ult";
     private static final String TAG_AFTER = "death_refusal_after";
@@ -34,9 +43,9 @@ public final class DeathRefusalHandler {
     private static final String SUB_1 = "dr_sub_1";
     private static final String SUB_2 = "dr_sub_2";
 
-    public static final int EXPLOSION_DELAY = 360;
-    public static final int CUTSCENE_DURATION = EXPLOSION_DELAY + 60;
-    public static final int MERGE_TICK = 170;
+    public static final int EXPLOSION_DELAY = 178;
+    public static final int CUTSCENE_DURATION = 240;
+    public static final int MERGE_TICK = 110;
 
     public static final int ULT_TICKS = 20 * 120;
     public static final int AFTER_TICKS = 20 * 45;
@@ -51,7 +60,9 @@ public final class DeathRefusalHandler {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
 
         CompoundTag tag = player.getPersistentData();
+        if (!PlayerCharacterState.isChara(player)) return;
         if (tag.getBoolean(TAG_USED)) return;
+        if (tag.getBoolean(TAG_ACTIVE)) return;
         if (PlayerLVHandler.getLV(player) < 10) return;
 
         event.setCanceled(true);
@@ -60,6 +71,8 @@ public final class DeathRefusalHandler {
         player.invulnerableTime = 40;
 
         tag.putBoolean(TAG_USED, true);
+        tag.putBoolean(TAG_ACTIVE, true);
+        tag.putInt(TAG_SEQUENCE_T, 0);
         tag.putInt(TAG_DELAY, EXPLOSION_DELAY);
         tag.putInt(TAG_ULT, 0);
         tag.putInt(TAG_AFTER, 0);
@@ -77,13 +90,40 @@ public final class DeathRefusalHandler {
         tag.putInt(TAG_LOOK_LOCK, CUTSCENE_DURATION);
         ModNetworking.sendCinematicBars(player, CUTSCENE_DURATION);
         ModNetworking.sendCutscene(player, "death_refusal", CUTSCENE_DURATION);
-        ModNetworking.sendCinematicSubtitle(player, " ", 1, 10);
+        CharaStyleHandler.setStyle(player, 100, "REFUSAL");
+        CharaDialogueHandler.speakCutscene(player, CharaDialogueTrigger.DEATH_REFUSAL_START, "No.", 45);
 
         player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, CUTSCENE_DURATION, 4, false, false));
         player.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, CUTSCENE_DURATION, 0, false, false));
         player.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 30, 0, false, false));
 
         player.level().playSound(null, player.blockPosition(), SoundEvents.WITHER_SPAWN, SoundSource.PLAYERS, 1.0f, 0.6f);
+        player.level().playSound(null, player.blockPosition(), ModSounds.DEATH_REFUSAL_THEME.get(), SoundSource.PLAYERS, 0.8f, 1.0f);
+    }
+
+    public static boolean hasUsed(ServerPlayer player) {
+        return player != null && player.getPersistentData().getBoolean(TAG_USED);
+    }
+
+    public static boolean isSequenceActive(ServerPlayer player) {
+        return player != null && player.getPersistentData().getBoolean(TAG_ACTIVE);
+    }
+
+    public static int getSequenceTick(ServerPlayer player) {
+        return player.getPersistentData().getInt(TAG_SEQUENCE_T);
+    }
+
+    public static void setSequenceTick(ServerPlayer player, int value) {
+        player.getPersistentData().putInt(TAG_SEQUENCE_T, Math.max(0, value));
+    }
+
+    public static void finishSequence(ServerPlayer player) {
+        CompoundTag data = player.getPersistentData();
+        data.remove(TAG_ACTIVE);
+        data.remove(TAG_SEQUENCE_T);
+        data.remove(TAG_DELAY);
+        data.remove(TAG_LOOK_LOCK);
+        clearSubtitleFlags(data);
     }
 
     public static int getVfxId(ServerPlayer player) {
@@ -133,6 +173,8 @@ public final class DeathRefusalHandler {
     public static boolean hasRuntimeState(ServerPlayer player) {
         CompoundTag data = player.getPersistentData();
         return data.contains(TAG_DELAY)
+                || data.getBoolean(TAG_ACTIVE)
+                || data.contains(TAG_SEQUENCE_T)
                 || data.contains(TAG_ULT)
                 || data.contains(TAG_AFTER)
                 || data.getBoolean(TAG_LEAK)
@@ -151,6 +193,8 @@ public final class DeathRefusalHandler {
         }
 
         data.remove(TAG_DELAY);
+        data.remove(TAG_ACTIVE);
+        data.remove(TAG_SEQUENCE_T);
         data.remove(TAG_ULT);
         data.remove(TAG_AFTER);
         data.remove(TAG_AFTER_APPLIED);
@@ -207,10 +251,9 @@ public final class DeathRefusalHandler {
     public static void triggerExplosion(ServerPlayer player) {
         if (!(player.level() instanceof ServerLevel level)) return;
 
-        level.explode(player, player.getX(), player.getY(), player.getZ(), 16f,
-                net.minecraft.world.level.Level.ExplosionInteraction.TNT);
-
+        CharaExplosionService.fireDeathRefusal(level, player);
         setUlt(player, ULT_TICKS);
+        CharaAbsoluteMode.start(player);
 
         player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, ULT_TICKS, 4, false, false));
         player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, ULT_TICKS, 2, false, false));
@@ -231,5 +274,10 @@ public final class DeathRefusalHandler {
 
         player.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 80, 0, false, true));
         player.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 20, 0, false, true));
+    }
+
+    private static void clearSubtitleFlags(CompoundTag data) {
+        data.remove(SUB_1);
+        data.remove(SUB_2);
     }
 }

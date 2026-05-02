@@ -4,6 +4,7 @@ import com.example.examplemod.mob.audio.MobAudioCue;
 import com.example.examplemod.mob.capability.IMobPlayerData;
 import com.example.examplemod.mob.capability.MobPowerMode;
 import com.example.examplemod.mob.server.debris.MobDebrisController;
+import com.example.examplemod.mob.server.macro.MobMacroChunkController;
 import com.example.examplemod.network.ModNetworking;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -21,7 +22,9 @@ public final class MobAudioSyncController {
     public static void tick(ServerPlayer player, IMobPlayerData data) {
         AudioState state = AUDIO_STATES.computeIfAbsent(player.getUUID(), ignored -> new AudioState());
         boolean questionActive = data.isMobActive() && data.getMode() == MobPowerMode.QUESTION;
-        boolean debrisActive = data.isMobActive() && MobDebrisController.getOwnedOrbitingDebrisCount(player) > 0;
+        boolean debrisActive = data.isMobActive()
+                && (MobDebrisController.getOwnedOrbitingDebrisCount(player) > 0
+                || MobMacroChunkController.getAutonomousChunkCount(player) > 0);
 
         setLoop(player, state, MobAudioCue.QUESTION_PRIMARY_LOOP, questionActive);
         setLoop(player, state, MobAudioCue.QUESTION_REALITY_BEND_LOOP, questionActive);

@@ -1,6 +1,8 @@
 package com.example.examplemod.client.fx.render;
 
 import com.example.examplemod.client.fx.model.DeathRefusalSphereModel;
+import com.example.examplemod.client.fx.render.layer.DustCloudLayer;
+import com.example.examplemod.client.fx.render.layer.EnergySpikeLayer;
 import com.example.examplemod.client.fx.render.layer.ExplosionPillarLayer;
 import com.example.examplemod.client.fx.render.layer.ShockWaveLayer;
 import com.example.examplemod.entity.vfx.DeathRefusalVfxEntity;
@@ -26,6 +28,9 @@ public class DeathRefusalVfxRenderer extends GeoEntityRenderer<DeathRefusalVfxEn
         super(ctx, new DeathRefusalSphereModel());
 
         this.addRenderLayer(new ExplosionPillarLayer(this));
+        this.addRenderLayer(new EnergySpikeLayer(this));
+        this.addRenderLayer(new DustCloudLayer(this, false));
+        this.addRenderLayer(new DustCloudLayer(this, true, 2.7f, 0.42f, 2.1f, 1.3f));
         this.addRenderLayer(new ShockWaveLayer(this));
     }
 

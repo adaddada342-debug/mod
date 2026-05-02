@@ -3,6 +3,7 @@ package com.example.examplemod.network;
 import com.example.examplemod.Determinant;
 import com.example.examplemod.mob.audio.MobAudioCue;
 import com.example.examplemod.mob.capability.MobPowerMode;
+import com.example.examplemod.mob.fx.MobCinematicEvent;
 import com.example.examplemod.mob.quality.MobQualityPreset;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -14,7 +15,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 
 public class ModNetworking {
 
-    private static final String PROTOCOL = "1";
+    private static final String PROTOCOL = "2";
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(Determinant.MODID, "main"),
             () -> PROTOCOL,
@@ -134,6 +135,54 @@ public class ModNetworking {
                 .decoder(CycleKnifeAbilityC2SPacket::decode)
                 .consumerMainThread(CycleKnifeAbilityC2SPacket::handle)
                 .add();
+
+        CHANNEL.messageBuilder(MobCinematicEventS2CPacket.class, id++)
+                .encoder(MobCinematicEventS2CPacket::encode)
+                .decoder(MobCinematicEventS2CPacket::decode)
+                .consumerMainThread(MobCinematicEventS2CPacket::handle)
+                .add();
+
+        CHANNEL.messageBuilder(CharacterSelectC2SPacket.class, id++)
+                .encoder(CharacterSelectC2SPacket::encode)
+                .decoder(CharacterSelectC2SPacket::decode)
+                .consumerMainThread(CharacterSelectC2SPacket::handle)
+                .add();
+
+        CHANNEL.messageBuilder(CharacterStateS2CPacket.class, id++)
+                .encoder(CharacterStateS2CPacket::encode)
+                .decoder(CharacterStateS2CPacket::decode)
+                .consumerMainThread(CharacterStateS2CPacket::handle)
+                .add();
+
+        CHANNEL.messageBuilder(CharaDeterminationS2CPacket.class, id++)
+                .encoder(CharaDeterminationS2CPacket::encode)
+                .decoder(CharaDeterminationS2CPacket::decode)
+                .consumerMainThread(CharaDeterminationS2CPacket::handle)
+                .add();
+
+        CHANNEL.messageBuilder(CharaDialogueS2CPacket.class, id++)
+                .encoder(CharaDialogueS2CPacket::encode)
+                .decoder(CharaDialogueS2CPacket::decode)
+                .consumerMainThread(CharaDialogueS2CPacket::handle)
+                .add();
+
+        CHANNEL.messageBuilder(CharaExplosionS2CPacket.class, id++)
+                .encoder(CharaExplosionS2CPacket::encode)
+                .decoder(CharaExplosionS2CPacket::decode)
+                .consumerMainThread(CharaExplosionS2CPacket::handle)
+                .add();
+
+        CHANNEL.messageBuilder(CharaVoidLineFxS2CPacket.class, id++)
+                .encoder(CharaVoidLineFxS2CPacket::encode)
+                .decoder(CharaVoidLineFxS2CPacket::decode)
+                .consumerMainThread(CharaVoidLineFxS2CPacket::handle)
+                .add();
+
+        CHANNEL.messageBuilder(CharaDevExplosionC2SPacket.class, id++)
+                .encoder(CharaDevExplosionC2SPacket::encode)
+                .decoder(CharaDevExplosionC2SPacket::decode)
+                .consumerMainThread(CharaDevExplosionC2SPacket::handle)
+                .add();
     }
 
     public static void sendImpactFxToTracking(ServerLevel level, Vec3 pos,
@@ -192,5 +241,30 @@ public class ModNetworking {
 
     public static void sendMobAudioCue(ServerPlayer player, MobAudioCue cue, boolean active) {
         CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new MobAudioCueS2CPacket(cue, active));
+    }
+
+    public static void sendMobCinematicEvent(ServerPlayer player, MobCinematicEvent event, float intensity) {
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new MobCinematicEventS2CPacket(event, intensity));
+    }
+
+    public static void sendCharacterState(ServerPlayer player, boolean openSelect) {
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new CharacterStateS2CPacket(player, openSelect));
+    }
+
+    public static void sendCharaDetermination(ServerPlayer player, int value, String reason) {
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new CharaDeterminationS2CPacket(value, reason));
+    }
+
+    public static void sendCharaVoidLineFxToTracking(ServerLevel level, Vec3 a, Vec3 b,
+                                                     float width, int chargeTicks, int burstTicks, float power) {
+        CharaVoidLineFxS2CPacket packet = new CharaVoidLineFxS2CPacket(
+                a.x, a.y, a.z, b.x, b.y, b.z, width, chargeTicks, burstTicks, power, level.random.nextLong()
+        );
+        for (ServerPlayer player : level.players()) {
+            Vec3 mid = a.add(b).scale(0.5D);
+            if (player.distanceToSqr(mid) <= (160.0D * 160.0D)) {
+                CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), packet);
+            }
+        }
     }
 }

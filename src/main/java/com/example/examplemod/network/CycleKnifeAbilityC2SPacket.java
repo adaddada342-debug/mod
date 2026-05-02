@@ -1,5 +1,8 @@
 package com.example.examplemod.network;
 
+import com.example.examplemod.common.character.PlayerCharacterState;
+import com.example.examplemod.common.chara.CharaDialogueHandler;
+import com.example.examplemod.common.chara.CharaDialogueTrigger;
 import com.example.examplemod.common.combat.PlayerLVHandler;
 import com.example.examplemod.common.item.RealKnifeItem;
 import net.minecraft.server.level.ServerPlayer;
@@ -25,6 +28,10 @@ public class CycleKnifeAbilityC2SPacket {
         context.enqueueWork(() -> {
             ServerPlayer player = context.getSender();
             if (player == null) return;
+            if (!PlayerCharacterState.isChara(player)) {
+                PlayerCharacterState.requestSelection(player);
+                return;
+            }
 
             var data = player.getPersistentData();
             int lv = PlayerLVHandler.getLV(player);
@@ -39,6 +46,7 @@ public class CycleKnifeAbilityC2SPacket {
 
             data.putInt(RealKnifeItem.TAG_SELECTED_ABILITY, next);
             RealKnifeItem.showAbilityActionBarStatic(player, next, lv);
+            CharaDialogueHandler.trySpeak(player, CharaDialogueTrigger.ABILITY_SELECT);
 
             player.serverLevel().playSound(
                     null,

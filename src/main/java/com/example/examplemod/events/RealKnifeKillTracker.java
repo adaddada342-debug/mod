@@ -1,13 +1,20 @@
 package com.example.examplemod.events;
 
 import com.example.examplemod.Determinant;
+import com.example.examplemod.common.character.PlayerCharacterState;
+import com.example.examplemod.common.chara.CharaDialogueHandler;
+import com.example.examplemod.common.chara.CharaDialogueTrigger;
+import com.example.examplemod.common.chara.CharaStyleHandler;
 import com.example.examplemod.network.ImpactFXS2CPacket;
 import com.example.examplemod.network.ModNetworking;
 import com.example.examplemod.network.RealKnifeKillsS2CPacket;
 import com.example.examplemod.network.RealKnifeStyleS2CPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.npc.Villager;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -19,6 +26,8 @@ public final class RealKnifeKillTracker {
     // Streak state (per player)
     public static final String TAG_STREAK = "det_real_knife_killstreak";
     public static final String TAG_LAST_KILL_TICK = "det_real_knife_lastkill";
+    private static final String TAG_LAST_KILL_TYPE = "det_chara_last_kill_type";
+    private static final String TAG_REPEAT_KILL_TYPE = "det_chara_repeat_kill_type";
 
     // How long you have between kills before the streak resets
     private static final int STREAK_WINDOW_TICKS = 60; // 3 seconds
@@ -31,6 +40,7 @@ public final class RealKnifeKillTracker {
         DamageSource src = event.getSource();
 
         if (!(src.getEntity() instanceof ServerPlayer sp)) return;
+        if (!PlayerCharacterState.isChara(sp)) return;
 
         // Only count if holding Real Knife in main hand
         if (sp.getMainHandItem().getItem() != Determinant.REAL_KNIFE.get()) return;
@@ -54,9 +64,23 @@ public final class RealKnifeKillTracker {
         sp.getPersistentData().putInt(TAG_STREAK, streak);
         sp.getPersistentData().putLong(TAG_LAST_KILL_TICK, now);
 
+        String killedType = EntityType.getKey(dead.getType()).toString();
+        String previousType = sp.getPersistentData().getString(TAG_LAST_KILL_TYPE);
+        int repeatedTypeKills = killedType.equals(previousType)
+                ? sp.getPersistentData().getInt(TAG_REPEAT_KILL_TYPE) + 1
+                : 1;
+        sp.getPersistentData().putString(TAG_LAST_KILL_TYPE, killedType);
+        sp.getPersistentData().putInt(TAG_REPEAT_KILL_TYPE, repeatedTypeKills);
+
         // =========================
         // STYLE POINTS (Ultrakill-ish)
         // =========================
+        CharaStyleHandler.addStyle(sp, 15, "KILL");
+        CharaDialogueTrigger killTrigger = classifyKill(dead);
+        boolean behaviorMilestone = streak == 5 || streak == 10 || streak == 20
+                || repeatedTypeKills == 4 || repeatedTypeKills == 8;
+        CharaDialogueHandler.trySpeak(sp, killTrigger, behaviorMilestone);
+
         ModNetworking.CHANNEL.send(
                 PacketDistributor.PLAYER.with(() -> sp),
                 new RealKnifeStyleS2CPacket(120, "KILL")
@@ -126,5 +150,18 @@ public final class RealKnifeKillTracker {
                     )
             );
         }
+    }
+
+    private static CharaDialogueTrigger classifyKill(LivingEntity dead) {
+        if (dead instanceof Villager) return CharaDialogueTrigger.VILLAGER_KILL;
+        if (dead.getMaxHealth() >= 80.0F) return CharaDialogueTrigger.BOSS_KILL;
+        MobCategory category = dead.getType().getCategory();
+        if (category == MobCategory.CREATURE
+                || category == MobCategory.AMBIENT
+                || category == MobCategory.WATER_CREATURE
+                || category == MobCategory.WATER_AMBIENT) {
+            return CharaDialogueTrigger.PASSIVE_KILL;
+        }
+        return CharaDialogueTrigger.KILL;
     }
 }

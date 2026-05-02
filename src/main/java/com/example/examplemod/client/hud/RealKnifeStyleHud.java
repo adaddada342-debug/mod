@@ -1,6 +1,7 @@
 package com.example.examplemod.client.hud;
 
 import com.example.examplemod.Determinant;
+import com.example.examplemod.client.character.ClientCharacterState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
@@ -33,6 +34,10 @@ public final class RealKnifeStyleHud {
     public static void addStyle(int points, String reason) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
+        if (!ClientCharacterState.isChara()) {
+            reset();
+            return;
+        }
 
         lastGainTicks = 0;
         showTicks = 80;
@@ -48,6 +53,10 @@ public final class RealKnifeStyleHud {
     public static void onClientTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
         if (Minecraft.getInstance().player == null) return;
+        if (!ClientCharacterState.isChara()) {
+            reset();
+            return;
+        }
 
         if (showTicks > 0) showTicks--;
         popups.removeIf(p -> --p.ticks <= 0);
@@ -85,6 +94,7 @@ public final class RealKnifeStyleHud {
     public static void onRenderOverlay(RenderGuiOverlayEvent.Post event) {
         if (style <= 0f && showTicks <= 0) return;
         if (Minecraft.getInstance().player == null) return;
+        if (!ClientCharacterState.isChara()) return;
 
         GuiGraphics gg = event.getGuiGraphics();
         int w = Minecraft.getInstance().getWindow().getGuiScaledWidth();
@@ -141,5 +151,13 @@ public final class RealKnifeStyleHud {
         final String text;
         int ticks;
         Popup(String t, int ticks) { this.text = t; this.ticks = ticks; }
+    }
+
+    public static void reset() {
+        style = 0f;
+        mult = 1.0f;
+        lastGainTicks = 0;
+        showTicks = 0;
+        popups.clear();
     }
 }

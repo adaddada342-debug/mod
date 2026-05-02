@@ -40,7 +40,8 @@ public final class MobCameraEffects {
     }
 
     private static void applyCameraPressure(ViewportEvent.ComputeCameraAngles event, Minecraft minecraft, IMobPlayerData data) {
-        if (!data.isMobActive()) {
+        float partialTick = (float) event.getPartialTick();
+        if (!data.isMobActive() && MobCinematicEffects.getOverlayShock(partialTick) <= 0.01F) {
             return;
         }
 
@@ -49,29 +50,44 @@ public final class MobCameraEffects {
                 : data.getMode() == MobPowerMode.HUNDRED
                 ? 0.92F
                 : Mth.clamp((data.getPercent() - 4.0F) / 96.0F, 0.0F, 0.86F);
-        pressure = Math.max(pressure, MobPresenceOverlay.getCurrentPressure(0.0F));
+        pressure = Math.max(pressure, MobPresenceOverlay.getCurrentPressure(partialTick));
 
-        float burst = MobTransformationOverlay.getHundredBurstStrength(0.0F);
-        float questionLayer = MobTransformationOverlay.getQuestionLayerStrength(0.0F);
-        float pulse = MobPresenceOverlay.getEventPulseStrength(0.0F);
-        if (pressure <= 0.03F && burst <= 0.01F && questionLayer <= 0.01F && pulse <= 0.01F) {
+        float burst = MobTransformationOverlay.getHundredBurstStrength(partialTick);
+        float questionLayer = MobTransformationOverlay.getQuestionLayerStrength(partialTick);
+        float pulse = MobPresenceOverlay.getEventPulseStrength(partialTick);
+        float cinematicShock = MobCinematicEffects.getOverlayShock(partialTick);
+        float yawKick = MobCinematicEffects.getCameraYawKick(partialTick);
+        float pitchKick = MobCinematicEffects.getCameraPitchKick(partialTick);
+        float rollKick = MobCinematicEffects.getCameraRollKick(partialTick);
+        if (pressure <= 0.03F && burst <= 0.01F && questionLayer <= 0.01F && pulse <= 0.01F && cinematicShock <= 0.01F
+                && Math.abs(yawKick) <= 0.002F && Math.abs(pitchKick) <= 0.002F && Math.abs(rollKick) <= 0.002F) {
             return;
         }
 
-        float time = minecraft.player.tickCount + 0.5F;
+        float time = minecraft.player.tickCount + partialTick;
         float strain = pressure * pressure;
         float yawOffset;
         float pitchOffset;
         float rollOffset;
 
         if (data.getMode() == MobPowerMode.QUESTION || questionLayer > 0.20F) {
-            yawOffset = Mth.sin(time * 0.045F) * (0.04F + (questionLayer * 0.08F))
+            float phasePulse = MobCinematicEffects.getQuestionPhasePulse(partialTick);
+            float phaseInstability = switch (MobCinematicEffects.getQuestionPhaseView()) {
+                case EXTRACTION_SURGE -> 0.08F;
+                case CATASTROPHIC_CONTROL -> 0.16F;
+                case AFTERMATH -> 0.05F;
+                case PRESSURE -> 0.03F;
+                case NONE -> 0.0F;
+            };
+            yawOffset = Mth.sin(time * (0.045F + phaseInstability * 0.18F)) * (0.04F + (questionLayer * 0.08F) + (phasePulse * 0.06F))
                     + Mth.cos(time * 0.018F) * 0.03F;
-            pitchOffset = Mth.cos((time * 0.033F) + 1.2F) * (0.03F + (questionLayer * 0.05F));
-            rollOffset = Mth.sin(time * 0.017F) * (0.06F + (questionLayer * 0.14F));
+            pitchOffset = Mth.cos((time * (0.033F + (phaseInstability * 0.08F))) + 1.2F) * (0.03F + (questionLayer * 0.05F))
+                    + Mth.sin(time * 0.11F) * phaseInstability * 0.10F;
+            rollOffset = Mth.sin(time * 0.017F) * (0.06F + (questionLayer * 0.14F) + (phasePulse * 0.10F))
+                    + Mth.cos(time * 0.031F) * phaseInstability * 0.18F;
         } else {
             float hum = Mth.sin(time * (0.16F + (strain * 0.10F)));
-            float surge = burst + (pulse * 0.45F);
+            float surge = burst + (pulse * 0.45F) + (cinematicShock * 0.60F);
             yawOffset = hum * (0.02F + (strain * 0.10F)) + Mth.cos(time * 0.33F) * surge * 0.10F;
             pitchOffset = Mth.cos((time * (0.12F + (strain * 0.08F))) + 0.8F) * (0.02F + (strain * 0.08F))
                     + Mth.sin(time * 0.67F) * surge * 0.06F;
@@ -79,8 +95,8 @@ public final class MobCameraEffects {
                     + Mth.sin(time * 0.74F) * surge * 0.08F;
         }
 
-        event.setYaw(event.getYaw() + yawOffset);
-        event.setPitch(event.getPitch() + pitchOffset);
-        event.setRoll(rollOffset);
+        event.setYaw(event.getYaw() + yawOffset + yawKick);
+        event.setPitch(event.getPitch() + pitchOffset + pitchKick);
+        event.setRoll(rollOffset + rollKick);
     }
 }

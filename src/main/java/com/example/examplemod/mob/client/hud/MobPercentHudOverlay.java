@@ -4,6 +4,8 @@ import com.example.examplemod.Determinant;
 import com.example.examplemod.mob.capability.IMobPlayerData;
 import com.example.examplemod.mob.capability.MobCapabilities;
 import com.example.examplemod.mob.capability.MobPowerMode;
+import com.example.examplemod.mob.client.fx.MobCinematicEffects;
+import com.example.examplemod.mob.client.input.MobAbilityKeyTick;
 import com.example.examplemod.mob.quality.MobQualityPreset;
 import com.example.examplemod.mob.server.MobPercentageSystem;
 import net.minecraft.client.Minecraft;
@@ -81,20 +83,23 @@ public final class MobPercentHudOverlay {
         float eventPulse = MobPresenceOverlay.getEventPulseStrength(partialTick);
         float hundredBurst = MobTransformationOverlay.getHundredBurstStrength(partialTick);
         float questionLayer = MobTransformationOverlay.getQuestionLayerStrength(partialTick);
+        float cinematicShock = MobCinematicEffects.getHudShock(partialTick);
         float overlayScale = qualityPreset.profile().scaleOverlay(1.0F);
 
-        float emphasis = Mth.clamp((pulse * 0.55F) + (eventPulse * 0.35F) + (hundredBurst * 0.70F) + (questionLayer * 0.40F), 0.0F, 1.0F);
+        float emphasis = Mth.clamp((pulse * 0.55F) + (eventPulse * 0.35F) + (hundredBurst * 0.70F) + (questionLayer * 0.40F) + (cinematicShock * 0.55F), 0.0F, 1.0F);
         float scale = getBaseScale() * (0.94F + ((overlayScale - 1.0F) * 0.18F)) * (1.0F + (emphasis * 0.08F));
         int textWidth = mc.font.width(text);
-        int bandWidth = Math.max(92, Mth.ceil((textWidth * scale) + 48.0F));
-        int bandHeight = questionMode ? 24 : 22;
+        String bracketLabel = getBracketLabel();
+        int bracketWidth = mc.font.width(bracketLabel);
+        int bandWidth = Math.max(108, Mth.ceil((textWidth * scale) + 56.0F));
+        int bandHeight = questionMode ? 28 : 26;
         int bandX = (screenWidth - bandWidth) / 2;
         int bandY = TOP_MARGIN + (questionMode ? 8 : 4);
 
         guiGraphics.fill(bandX, bandY, bandX + bandWidth, bandY + bandHeight, argb(getBandAlpha(emphasis), getBandColor()));
         int sideInset = 10;
         int lineWidth = Math.max(10, (bandWidth - Mth.ceil(textWidth * scale) - 24) / 2);
-        int lineY = bandY + (bandHeight / 2);
+        int lineY = bandY + (bandHeight / 2) - 2;
         int lineAlpha = getLineAlpha(emphasis);
         if (lineWidth > 6) {
             guiGraphics.fill(bandX + sideInset, lineY - 1, bandX + sideInset + lineWidth, lineY + 1, argb(lineAlpha, getLineColor()));
@@ -102,7 +107,7 @@ public final class MobPercentHudOverlay {
         }
 
         float x = ((screenWidth - (textWidth * scale)) * 0.5F) / scale;
-        float y = (questionMode ? 12.5F : 11.0F);
+        float y = (questionMode ? 11.5F : 10.0F);
         int tick = mc.player.tickCount;
         float jitterX = getXJitter(tick, emphasis);
         float jitterY = getYJitter(tick, emphasis);
@@ -112,6 +117,22 @@ public final class MobPercentHudOverlay {
         guiGraphics.drawString(mc.font, text, (int) (x + jitterX) + 1, (int) (y + jitterY) + 1, argb(getShadowAlpha(emphasis), 0x000000), false);
         guiGraphics.drawString(mc.font, text, (int) (x + jitterX), (int) (y + jitterY), getTextColor(), false);
         guiGraphics.pose().popPose();
+
+        int bracketColor = argb(Mth.clamp(128 + Mth.floor(emphasis * 60.0F), 120, 220), getBracketColor());
+        guiGraphics.drawString(mc.font, bracketLabel, bandX + ((bandWidth - bracketWidth) / 2), bandY + bandHeight - 9, bracketColor, false);
+
+        if (!questionMode) {
+            int markerWidth = Math.max(40, bandWidth - 28);
+            int markerX = bandX + ((bandWidth - markerWidth) / 2);
+            int markerY = bandY + bandHeight - 3;
+            guiGraphics.fill(markerX, markerY, markerX + markerWidth, markerY + 1, argb(70, 0x304153));
+            int filled = Mth.clamp(Math.round(markerWidth * (syncedPercent / 100.0F)), 0, markerWidth);
+            if (filled > 0) {
+                guiGraphics.fill(markerX, markerY, markerX + filled, markerY + 1, argb(180, getBracketColor()));
+            }
+        }
+
+        renderChargeReadout(guiGraphics, mc, bandX, bandY, bandWidth, bandHeight, emphasis);
     }
 
     private static void updateState(IMobPlayerData data) {
@@ -140,7 +161,7 @@ public final class MobPercentHudOverlay {
         }
 
         if (threshold != lastThreshold || data.getMode() != lastMode) {
-            startPulse(data.getMode() == MobPowerMode.QUESTION ? 18 : data.getMode() == MobPowerMode.HUNDRED ? 14 : threshold >= 80 ? 12 : 9);
+            startPulse(data.getMode() == MobPowerMode.QUESTION ? 18 : data.getMode() == MobPowerMode.HUNDRED ? 14 : threshold >= 80 ? 12 : threshold >= 60 ? 10 : threshold >= 40 ? 8 : 6);
             lastThreshold = threshold;
             lastMode = data.getMode();
         }
@@ -156,6 +177,92 @@ public final class MobPercentHudOverlay {
         if (Math.abs(target - displayPercent) <= SNAP_EPSILON) {
             displayPercent = target;
         }
+    }
+
+    private static void renderChargeReadout(GuiGraphics guiGraphics,
+                                            Minecraft mc,
+                                            int bandX,
+                                            int bandY,
+                                            int bandWidth,
+                                            int bandHeight,
+                                            float emphasis) {
+        if (!MobAbilityKeyTick.isChargingTerrainLift()) {
+            return;
+        }
+
+        float progress = MobAbilityKeyTick.getTerrainChargeProgress();
+        int stage = MobAbilityKeyTick.getTerrainChargeStage();
+        String label = getChargeLabel(stage);
+        int labelWidth = mc.font.width(label);
+        int readoutWidth = Math.max(108, labelWidth + 20);
+        int readoutX = bandX + ((bandWidth - readoutWidth) / 2);
+        int readoutY = bandY + bandHeight + 4;
+        int alpha = Mth.clamp(70 + Mth.floor((qualityPreset.profile().scaleOverlay(0.55F) * 26.0F) + (emphasis * 18.0F)), 44, 116);
+        int barWidth = Math.max(44, readoutWidth - 16);
+        int fillWidth = Mth.clamp(Math.round(barWidth * progress), 0, barWidth);
+
+        guiGraphics.fill(readoutX, readoutY, readoutX + readoutWidth, readoutY + 14, argb(alpha, questionMode ? 0x000B121A : 0x000D1620));
+        guiGraphics.drawString(mc.font, label, readoutX + ((readoutWidth - labelWidth) / 2), readoutY + 3, argb(210, questionMode ? 0xDCE7F8 : 0xD8E8FF), false);
+
+        int barX = readoutX + 8;
+        int barY = readoutY + 12;
+        guiGraphics.fill(barX, barY, barX + barWidth, barY + 2, argb(76, 0x243547));
+        if (fillWidth > 0) {
+            guiGraphics.fill(barX, barY, barX + fillWidth, barY + 2, argb(178, stage >= 3 ? 0xEAF3FF : stage == 2 ? 0xB7D9FF : 0x84B8EE));
+        }
+    }
+
+    private static String getChargeLabel(int stage) {
+        return switch (stage) {
+            case 3 -> "MAJOR LANDMASS TEAR";
+            case 2 -> "WIDE EXTRACTION PRESSURE";
+            case 1 -> "TERRAIN FRACTURE BUILDING";
+            default -> "LIFT PRESSURE BUILDING";
+        };
+    }
+
+    private static String getBracketLabel() {
+        if (questionMode) {
+            return "REALITY OVERRIDDEN";
+        }
+        if (hundredMode) {
+            return "100% RELEASE";
+        }
+        if (syncedPercent >= 80) {
+            return "BREAKING POINT";
+        }
+        if (syncedPercent >= 60) {
+            return "FIELD SURGE";
+        }
+        if (syncedPercent >= 40) {
+            return "PRESSURE BUILD";
+        }
+        if (syncedPercent >= 20) {
+            return "RISING STRAIN";
+        }
+        return "DORMANT STATIC";
+    }
+
+    private static int getBracketColor() {
+        if (questionMode) {
+            return 0xDCE7F8;
+        }
+        if (hundredMode) {
+            return 0xEAF3FF;
+        }
+        if (syncedPercent >= 80) {
+            return 0xDDEBFF;
+        }
+        if (syncedPercent >= 60) {
+            return 0xC6DBFA;
+        }
+        if (syncedPercent >= 40) {
+            return 0xB6CAE5;
+        }
+        if (syncedPercent >= 20) {
+            return 0xA4B6CC;
+        }
+        return 0x8796AB;
     }
 
     private static float getBaseScale() {
@@ -197,8 +304,11 @@ public final class MobPercentHudOverlay {
         if (hundredMode) {
             return 0x00152131;
         }
-        if (syncedPercent >= 60) {
+        if (syncedPercent >= 80) {
             return 0x00101926;
+        }
+        if (syncedPercent >= 40) {
+            return 0x000E1721;
         }
         return 0x000A1119;
     }
@@ -218,12 +328,12 @@ public final class MobPercentHudOverlay {
 
     private static int getBandAlpha(float emphasis) {
         float scaled = qualityPreset.profile().scaleOverlay(questionMode ? 0.72F : hundredMode ? 0.60F : 0.42F);
-        return Mth.clamp((int) ((scaled * 40.0F) + (emphasis * 22.0F)), 18, questionMode ? 92 : 74);
+        return Mth.clamp((int) ((scaled * 40.0F) + (emphasis * 24.0F)), 18, questionMode ? 92 : 78);
     }
 
     private static int getLineAlpha(float emphasis) {
         float scaled = qualityPreset.profile().scaleOverlay(questionMode ? 0.55F : hundredMode ? 0.68F : 0.40F);
-        return Mth.clamp((int) ((scaled * 42.0F) + (emphasis * 26.0F)), 18, hundredMode ? 110 : 82);
+        return Mth.clamp((int) ((scaled * 42.0F) + (emphasis * 28.0F)), 18, hundredMode ? 110 : 86);
     }
 
     private static int getShadowAlpha(float emphasis) {

@@ -1,5 +1,6 @@
 package com.example.examplemod.client.gui;
 
+import com.example.examplemod.client.character.ClientCharacterState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -25,7 +26,7 @@ public class StatsScreen extends Screen {
 
         // Center box
         int boxWidth = 200;
-        int boxHeight = 140;
+        int boxHeight = 170;
         int x0 = (width - boxWidth) / 2;
         int y0 = (height - boxHeight) / 2;
         int x1 = x0 + boxWidth;
@@ -71,6 +72,11 @@ public class StatsScreen extends Screen {
                 centerX, lineY);
         lineY += lineStep;
 
+        drawCentered(gui,
+                Component.literal("CHARACTER " + ClientCharacterState.selected().displayName().toUpperCase()),
+                centerX, lineY);
+        lineY += lineStep;
+
         // HP
         drawCentered(gui,
                 Component.literal("HP  " + (int) hp + " / " + (int) maxHp),
@@ -92,6 +98,11 @@ public class StatsScreen extends Screen {
         // KILLS (approx from LV)
         drawCentered(gui,
                 Component.literal("KILLS " + kills),
+                centerX, lineY);
+        lineY += lineStep;
+
+        drawCentered(gui,
+                Component.literal("DETERMINATION " + ClientCharacterState.determination()),
                 centerX, lineY);
         lineY += lineStep;
 

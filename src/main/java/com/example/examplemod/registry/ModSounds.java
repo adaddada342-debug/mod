@@ -30,6 +30,9 @@ public final class ModSounds {
     public static final RegistryObject<SoundEvent> TALK_BEEP =
             register("talk.beep");
 
+    public static final RegistryObject<SoundEvent> DEATH_REFUSAL_THEME =
+            register("death_refusal_theme");
+
     public static final RegistryObject<SoundEvent> MOB_QUESTION_PRIMARY =
             register("mob_question_primary");
 
