@@ -45,7 +45,7 @@ public final class CinematicCutdownOverlay {
 
     // Subtitle styling
     private static final int SUB_COLOR = 0xE0FF2A2A;   // ARGB red
-    private static final int PLATE_COLOR = 0x90000000; // ARGB dark
+    private static final int PLATE_COLOR = 0x3C000000; // ARGB dark
 
     // ---------------- Public API (called by packets) ----------------
     public static void startBars(int durationTicks) {
@@ -148,8 +148,9 @@ public final class CinematicCutdownOverlay {
         int h = mc.getWindow().getGuiScaledHeight();
         int barH = getBarHeight(h);
 
-        float barAlpha = barsActive ? computeAlpha(barsTotalTicks, barsTicksLeft) : 0.0f;
-        int a = (int) (barAlpha * 255.0f);
+        boolean suppressScreenOverlays = ClientScreenOverlayGuard.suppressScreenOverlays();
+        float barAlpha = barsActive && !suppressScreenOverlays ? computeAlpha(barsTotalTicks, barsTicksLeft) : 0.0f;
+        int a = ClientScreenOverlayGuard.capAlpha((int) (barAlpha * 255.0f));
         int barColor = (a << 24); // black w/ alpha
 
         // Save current projection and switch to 2D screen projection

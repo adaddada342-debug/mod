@@ -172,10 +172,22 @@ public class ModNetworking {
                 .consumerMainThread(CharaExplosionS2CPacket::handle)
                 .add();
 
+        CHANNEL.messageBuilder(DeathRefusalSequenceS2CPacket.class, id++)
+                .encoder(DeathRefusalSequenceS2CPacket::encode)
+                .decoder(DeathRefusalSequenceS2CPacket::decode)
+                .consumerMainThread(DeathRefusalSequenceS2CPacket::handle)
+                .add();
+
         CHANNEL.messageBuilder(CharaVoidLineFxS2CPacket.class, id++)
                 .encoder(CharaVoidLineFxS2CPacket::encode)
                 .decoder(CharaVoidLineFxS2CPacket::decode)
                 .consumerMainThread(CharaVoidLineFxS2CPacket::handle)
+                .add();
+
+        CHANNEL.messageBuilder(CharaSpecialHellFxS2CPacket.class, id++)
+                .encoder(CharaSpecialHellFxS2CPacket::encode)
+                .decoder(CharaSpecialHellFxS2CPacket::decode)
+                .consumerMainThread(CharaSpecialHellFxS2CPacket::handle)
                 .add();
 
         CHANNEL.messageBuilder(CharaDevExplosionC2SPacket.class, id++)
@@ -251,6 +263,10 @@ public class ModNetworking {
         CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new CharacterStateS2CPacket(player, openSelect));
     }
 
+    public static void sendDeathRefusalSequence(ServerPlayer player, int durationTicks, long seed) {
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new DeathRefusalSequenceS2CPacket(durationTicks, seed));
+    }
+
     public static void sendCharaDetermination(ServerPlayer player, int value, String reason) {
         CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new CharaDeterminationS2CPacket(value, reason));
     }
@@ -263,6 +279,18 @@ public class ModNetworking {
         for (ServerPlayer player : level.players()) {
             Vec3 mid = a.add(b).scale(0.5D);
             if (player.distanceToSqr(mid) <= (160.0D * 160.0D)) {
+                CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), packet);
+            }
+        }
+    }
+
+    public static void sendCharaSpecialHellFxToTracking(ServerLevel level, Vec3 center,
+                                                        float radius, int durationTicks, int detonationTick) {
+        CharaSpecialHellFxS2CPacket packet = new CharaSpecialHellFxS2CPacket(
+                center.x, center.y, center.z, radius, durationTicks, detonationTick, level.random.nextLong()
+        );
+        for (ServerPlayer player : level.players()) {
+            if (player.distanceToSqr(center) <= (192.0D * 192.0D)) {
                 CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), packet);
             }
         }

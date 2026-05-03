@@ -16,6 +16,7 @@ public class ClientKeyHandler {
     public static KeyMapping CYCLE_ABILITY_KEY;
     public static KeyMapping OPEN_CHARACTER_SELECT_KEY;
     public static KeyMapping DEV_EXPLOSION_KEY;
+    public static KeyMapping LODESTONE_TEST_KEY;
 
     @SubscribeEvent
     public static void onRegisterKeys(RegisterKeyMappingsEvent event) {
@@ -47,5 +48,12 @@ public class ClientKeyHandler {
                 "key.categories.determinant"
         );
         event.register(DEV_EXPLOSION_KEY);
+
+        LODESTONE_TEST_KEY = new KeyMapping(
+                "key.determinant.lodestone_test",
+                GLFW.GLFW_KEY_Z,
+                "key.categories.determinant"
+        );
+        event.register(LODESTONE_TEST_KEY);
     }
 }

@@ -1,6 +1,7 @@
 package com.example.examplemod.client.fx;
 
 import com.example.examplemod.Determinant;
+import com.example.examplemod.client.gui.ClientScreenOverlayGuard;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderGuiOverlayEvent;
 import net.minecraftforge.client.event.ViewportEvent;
@@ -115,13 +116,14 @@ public class ClientImpactFX {
     public static void onOverlay(RenderGuiOverlayEvent.Post e) {
         // ✅ Only require impactTicks (don’t require flashStrength to be > 0 from some other system)
         if (impactTicks <= 0) return;
+        if (ClientScreenOverlayGuard.suppressScreenOverlays()) return;
 
         int w = e.getWindow().getGuiScaledWidth();
         int h = e.getWindow().getGuiScaledHeight();
 
         // 1-tick blink: no fancy fade needed, but keep strength + cap
         int alpha = (int) (MAX_ALPHA * clamp(flashStrength, 0f, 1f));
-        alpha = Math.max(0, Math.min(255, alpha));
+        alpha = ClientScreenOverlayGuard.capAlpha(alpha);
 
         int color = WHITE_FRAME
                 ? ((alpha << 24) | 0xFFFFFF)

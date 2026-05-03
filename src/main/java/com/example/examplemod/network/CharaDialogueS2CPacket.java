@@ -11,12 +11,16 @@ public record CharaDialogueS2CPacket(String text, int ticksPerChar, int duration
     public static final int MODE_ACTIONBAR = 1;
     public static final int MODE_TITLE_CARD = 2;
     public static final int MODE_WORLD_CAPTION = 3;
+    public static final int MODE_AMBIENT = 4;
+    public static final int MODE_VERDICT = 5;
+
+    private static final int MODE_MAX = 5;
 
     public static void encode(CharaDialogueS2CPacket msg, FriendlyByteBuf buf) {
         buf.writeUtf(msg.text == null ? "" : msg.text, 512);
         buf.writeVarInt(Math.max(1, msg.ticksPerChar));
         buf.writeVarInt(Math.max(1, msg.durationTicks));
-        buf.writeVarInt(Math.max(0, Math.min(3, msg.mode)));
+        buf.writeVarInt(Math.max(0, Math.min(MODE_MAX, msg.mode)));
     }
 
     public static CharaDialogueS2CPacket decode(FriendlyByteBuf buf) {

@@ -1,13 +1,17 @@
 package com.example.examplemod.common.commands;
 
 import com.example.examplemod.Determinant;
+import com.example.examplemod.abilities.SpecialHellAbility;
 import com.example.examplemod.common.character.DeterminantCharacter;
 import com.example.examplemod.common.character.PlayerCharacterState;
+import com.example.examplemod.common.chara.CharaAbsoluteMode;
 import com.example.examplemod.common.chara.CharaDialogueHandler;
 import com.example.examplemod.common.chara.CharaDialogueTrigger;
 import com.example.examplemod.common.chara.CharaExplosionService;
 import com.example.examplemod.common.chara.CharaStyleHandler;
+import com.example.examplemod.common.combat.DeathRefusalHandler;
 import com.example.examplemod.common.combat.PlayerLVHandler;
+import com.example.examplemod.network.ModNetworking;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -122,6 +126,52 @@ public class DeterminantCommands {
                                                     ctx.getSource().sendSuccess(() -> Component.literal("Spawned test explosion radius " + radius), false);
                                                     return radius;
                                                 }))))
+                        .then(Commands.literal("deathrefusal")
+                                .requires(source -> source.hasPermission(2))
+                                .then(Commands.literal("test")
+                                        .executes(ctx -> {
+                                            ServerPlayer player = ctx.getSource().getPlayerOrException();
+                                            DeathRefusalHandler.debugStartSequence(player);
+                                            ctx.getSource().sendSuccess(() -> Component.literal("Started Death Refusal test sequence."), false);
+                                            return 1;
+                                        })))
+                        .then(Commands.literal("voidline")
+                                .requires(source -> source.hasPermission(2))
+                                .then(Commands.literal("test")
+                                        .executes(ctx -> {
+                                            ServerPlayer player = ctx.getSource().getPlayerOrException();
+                                            Vec3 start = player.getEyePosition().add(player.getLookAngle().scale(0.75D));
+                                            Vec3 end = start.add(player.getLookAngle().normalize().scale(42.0D));
+                                            ModNetworking.sendCharaVoidLineFxToTracking(player.serverLevel(), start, end,
+                                                    0.56f, 28, 28, 3.0f);
+                                            ctx.getSource().sendSuccess(() -> Component.literal("Started Void Line visual test."), false);
+                                            return 1;
+                                        })))
+                        .then(Commands.literal("specialhell")
+                                .requires(source -> source.hasPermission(2))
+                                .then(Commands.literal("test")
+                                        .executes(ctx -> {
+                                            ServerPlayer player = ctx.getSource().getPlayerOrException();
+                                            SpecialHellAbility.start(player.serverLevel(), player, 20);
+                                            ctx.getSource().sendSuccess(() -> Component.literal("Started Special Hell test."), false);
+                                            return 1;
+                                        })))
+                        .then(Commands.literal("override")
+                                .requires(source -> source.hasPermission(2))
+                                .then(Commands.literal("start")
+                                        .executes(ctx -> {
+                                            ServerPlayer player = ctx.getSource().getPlayerOrException();
+                                            CharaAbsoluteMode.start(player);
+                                            ctx.getSource().sendSuccess(() -> Component.literal("OVERRIDE started."), false);
+                                            return 1;
+                                        }))
+                                .then(Commands.literal("stop")
+                                        .executes(ctx -> {
+                                            ServerPlayer player = ctx.getSource().getPlayerOrException();
+                                            CharaAbsoluteMode.stop(player);
+                                            ctx.getSource().sendSuccess(() -> Component.literal("OVERRIDE stopped."), false);
+                                            return 1;
+                                        })))
                         .then(Commands.literal("style")
                                 .requires(source -> source.hasPermission(2))
                                 .then(Commands.literal("set")

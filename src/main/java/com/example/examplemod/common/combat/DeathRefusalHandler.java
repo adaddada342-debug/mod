@@ -9,7 +9,6 @@ import com.example.examplemod.common.chara.CharaExplosionService;
 import com.example.examplemod.common.chara.CharaStyleHandler;
 import com.example.examplemod.entity.vfx.DeathRefusalVfxEntity;
 import com.example.examplemod.network.ModNetworking;
-import com.example.examplemod.registry.ModEntities;
 import com.example.examplemod.registry.ModSounds;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.MinecraftServer;
@@ -43,9 +42,18 @@ public final class DeathRefusalHandler {
     private static final String SUB_1 = "dr_sub_1";
     private static final String SUB_2 = "dr_sub_2";
 
-    public static final int EXPLOSION_DELAY = 178;
-    public static final int CUTSCENE_DURATION = 240;
-    public static final int MERGE_TICK = 110;
+    public static final int FAKE_DEATH_DURATION = 70;
+    public static final int REFUSAL_TEXT_TICK = 35;
+    public static final int SOUL_FOCUS_TICK = 55;
+    public static final int CINEMATIC_START_TICK = 70;
+    public static final int CINEMATIC_DETONATION_TICK = 122;
+    public static final int GAMEPLAY_DETONATION_TICK = CINEMATIC_START_TICK + CINEMATIC_DETONATION_TICK;
+    public static final int OVERRIDE_START_TICK = 195;
+    public static final int CONTROL_RESTORE_TICK = 280;
+
+    public static final int EXPLOSION_DELAY = GAMEPLAY_DETONATION_TICK;
+    public static final int CUTSCENE_DURATION = CONTROL_RESTORE_TICK;
+    public static final int MERGE_TICK = SOUL_FOCUS_TICK;
 
     public static final int ULT_TICKS = 20 * 120;
     public static final int AFTER_TICKS = 20 * 45;
@@ -70,7 +78,25 @@ public final class DeathRefusalHandler {
         player.setHealth(1.0F);
         player.invulnerableTime = 40;
 
-        tag.putBoolean(TAG_USED, true);
+        beginSequence(player, true);
+
+        player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, CUTSCENE_DURATION, 4, false, false));
+        player.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, CUTSCENE_DURATION, 0, false, false));
+
+        player.level().playSound(null, player.blockPosition(), ModSounds.DEATH_REFUSAL_THEME.get(), SoundSource.PLAYERS, 0.45f, 0.65f);
+    }
+
+    public static void debugStartSequence(ServerPlayer player) {
+        if (player == null) return;
+        player.setHealth(Math.max(1.0f, Math.min(player.getHealth(), player.getMaxHealth())));
+        beginSequence(player, false);
+        player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, CUTSCENE_DURATION, 4, false, false));
+        player.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, CUTSCENE_DURATION, 0, false, false));
+    }
+
+    private static void beginSequence(ServerPlayer player, boolean markUsed) {
+        CompoundTag tag = player.getPersistentData();
+        if (markUsed) tag.putBoolean(TAG_USED, true);
         tag.putBoolean(TAG_ACTIVE, true);
         tag.putInt(TAG_SEQUENCE_T, 0);
         tag.putInt(TAG_DELAY, EXPLOSION_DELAY);
@@ -78,27 +104,12 @@ public final class DeathRefusalHandler {
         tag.putInt(TAG_AFTER, 0);
         tag.putBoolean(TAG_AFTER_APPLIED, false);
         tag.putBoolean(TAG_LEAK, true);
-
-        DeathRefusalVfxEntity vfx = new DeathRefusalVfxEntity(ModEntities.DEATH_REFUSAL_VFX.get(), player.level());
-        vfx.setPos(player.getX(), player.getY() + 0.9, player.getZ());
-        player.level().addFreshEntity(vfx);
-        tag.putInt(TAG_VFX_ID, vfx.getId());
-        tag.putUUID(TAG_VFX_UUID, vfx.getUUID());
+        discardTrackedVfx(player);
 
         ModNetworking.sendCinematicInputLock(player, CUTSCENE_DURATION);
-        ModNetworking.sendForceLook(player, true, player.getYRot(), player.getXRot());
-        tag.putInt(TAG_LOOK_LOCK, CUTSCENE_DURATION);
-        ModNetworking.sendCinematicBars(player, CUTSCENE_DURATION);
-        ModNetworking.sendCutscene(player, "death_refusal", CUTSCENE_DURATION);
+        ModNetworking.sendDeathRefusalSequence(player, FAKE_DEATH_DURATION,
+                player.serverLevel().random.nextLong());
         CharaStyleHandler.setStyle(player, 100, "REFUSAL");
-        CharaDialogueHandler.speakCutscene(player, CharaDialogueTrigger.DEATH_REFUSAL_START, "No.", 45);
-
-        player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, CUTSCENE_DURATION, 4, false, false));
-        player.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, CUTSCENE_DURATION, 0, false, false));
-        player.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 30, 0, false, false));
-
-        player.level().playSound(null, player.blockPosition(), SoundEvents.WITHER_SPAWN, SoundSource.PLAYERS, 1.0f, 0.6f);
-        player.level().playSound(null, player.blockPosition(), ModSounds.DEATH_REFUSAL_THEME.get(), SoundSource.PLAYERS, 0.8f, 1.0f);
     }
 
     public static boolean hasUsed(ServerPlayer player) {
@@ -248,10 +259,18 @@ public final class DeathRefusalHandler {
         player.getPersistentData().putBoolean(TAG_AFTER_APPLIED, true);
     }
 
-    public static void triggerExplosion(ServerPlayer player) {
+    public static void sendCinematicVfx(ServerPlayer player) {
         if (!(player.level() instanceof ServerLevel level)) return;
+        CharaExplosionService.sendDeathRefusalCinematicVfx(level,
+                player.position().add(0.0D, player.getBbHeight() * 0.45D, 0.0D));
+    }
 
-        CharaExplosionService.fireDeathRefusal(level, player);
+    public static void applyGameplayDetonation(ServerPlayer player) {
+        if (!(player.level() instanceof ServerLevel level)) return;
+        CharaExplosionService.applyDeathRefusalGameplayOnly(level, player);
+    }
+
+    public static void startOverride(ServerPlayer player) {
         setUlt(player, ULT_TICKS);
         CharaAbsoluteMode.start(player);
 
@@ -273,7 +292,6 @@ public final class DeathRefusalHandler {
         player.addEffect(new MobEffectInstance(MobEffects.HUNGER, AFTER_TICKS, 1, false, true));
 
         player.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 80, 0, false, true));
-        player.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 20, 0, false, true));
     }
 
     private static void clearSubtitleFlags(CompoundTag data) {

@@ -4,8 +4,6 @@ import com.example.examplemod.Determinant;
 import com.example.examplemod.common.character.PlayerCharacterState;
 import com.example.examplemod.common.chara.CharaDialogueHandler;
 import com.example.examplemod.common.chara.CharaDialogueTrigger;
-import com.example.examplemod.common.chara.CharaExplosionService;
-import com.example.examplemod.network.CharaExplosionS2CPacket;
 import com.example.examplemod.network.ModNetworking;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.nbt.CompoundTag;
@@ -102,10 +100,8 @@ public class VoidLineTrailTicker {
                 float shakeStrength = 1.2f * Math.min(1.6f, power);
                 ModNetworking.sendImpactFxToTracking(level, mid, shakeStrength, SHAKE_TICKS, IMPACT_FLASH_TICKS);
 
-                // Instant whole-line flash cue. Chara clients receive structured VFX packets instead.
+                // Instant whole-line flash cue. Chara clients already received one structured line packet at cast.
                 if (PlayerCharacterState.isChara(player)) {
-                    CharaExplosionService.sendVfx(level, mid, CharaExplosionS2CPacket.Kind.VOID_LINE,
-                            (float) Math.min(24.0D, data.getDouble("det_voidline_detonate_radius")), power, 100);
                     CharaDialogueHandler.trySpeak(player, CharaDialogueTrigger.VOID_LINE_DETONATE);
                 } else {
                     impactLineFlash(level, a, b, power);

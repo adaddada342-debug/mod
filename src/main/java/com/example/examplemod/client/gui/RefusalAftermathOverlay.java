@@ -2,7 +2,6 @@ package com.example.examplemod.client.gui;
 
 import com.example.examplemod.Determinant;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderGuiOverlayEvent;
@@ -21,10 +20,7 @@ public final class RefusalAftermathOverlay {
 
         if (mc.player.hasEffect(MobEffects.WEAKNESS)
                 && !mc.player.hasEffect(MobEffects.DAMAGE_RESISTANCE)) {
-            GuiGraphics g = event.getGuiGraphics();
-            int w = event.getWindow().getGuiScaledWidth();
-            int h = event.getWindow().getGuiScaledHeight();
-            g.fill(0, 0, w, h, 0x33000000);
+            return;
         }
     }
 }

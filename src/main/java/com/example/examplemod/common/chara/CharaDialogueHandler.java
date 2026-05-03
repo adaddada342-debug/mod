@@ -1,6 +1,8 @@
 package com.example.examplemod.common.chara;
 
 import com.example.examplemod.common.character.PlayerCharacterState;
+import com.example.examplemod.common.chara.presence.CharaPresenceArbiter;
+import com.example.examplemod.common.chara.presence.CharaPresenceCategory;
 import com.example.examplemod.network.CharaDialogueS2CPacket;
 import com.example.examplemod.network.ModNetworking;
 import net.minecraft.nbt.CompoundTag;
@@ -147,7 +149,7 @@ public final class CharaDialogueHandler {
                 "Determination is near overflow.",
                 "The red line is awake.",
                 "Your intent is hardening.",
-                "Almost absolute.",
+                "Almost complete.",
                 "The body is keeping pace.",
                 "This is the useful kind of focus.",
                 "The meter is not decoration.",
@@ -279,7 +281,7 @@ public final class CharaDialogueHandler {
                 "Rise.");
         add(CharaDialogueTrigger.DEATH_REFUSAL_AFTERMATH,
                 "The window closes.",
-                "Absolute does not mean endless.",
+                "Override does not mean endless.",
                 "Remember how it felt.",
                 "The body returns to arithmetic.",
                 "You borrowed a god's posture.",
@@ -375,21 +377,31 @@ public final class CharaDialogueHandler {
 
     public static void trySpeak(ServerPlayer player, CharaDialogueTrigger trigger, boolean force) {
         if (player == null || trigger == null || !PlayerCharacterState.isChara(player)) return;
+        if (force || CharaPresenceCategory.isStoryClass(trigger)) {
+            deliverDirect(player, trigger);
+            return;
+        }
+        CharaPresenceArbiter.enqueue(player, trigger);
+    }
+
+    /**
+     * Bypass-the-arbiter delivery path used by STORY-class / cinematic /
+     * forced triggers. Keeps the original cooldown + recent ring behavior so
+     * legacy callers (refusal sequence, intro) behave exactly as before.
+     */
+    public static void deliverDirect(ServerPlayer player, CharaDialogueTrigger trigger) {
+        if (player == null || trigger == null || !PlayerCharacterState.isChara(player)) return;
         CompoundTag data = player.getPersistentData();
         long now = player.level().getGameTime();
 
-        if (!force && now < data.getLong(TAG_GLOBAL_UNTIL)) return;
-        String cooldownKey = cooldownKey(trigger);
-        if (!force && now < data.getLong(cooldownKey)) return;
-
         String seenKey = seenKey(trigger);
-        if (isOneShot(trigger) && data.getBoolean(seenKey) && !force) return;
+        if (isOneShot(trigger) && data.getBoolean(seenKey)) return;
 
         String line = chooseLine(player, trigger);
         if (line == null || line.isEmpty()) return;
 
         data.putLong(TAG_GLOBAL_UNTIL, now + GLOBAL_COOLDOWN_TICKS);
-        data.putLong(cooldownKey, now + triggerCooldown(trigger));
+        data.putLong(cooldownKey(trigger), now + triggerCooldown(trigger));
         if (isOneShot(trigger)) data.putBoolean(seenKey, true);
         remember(data, line);
 
@@ -397,6 +409,11 @@ public final class CharaDialogueHandler {
         int duration = durationFor(line, mode);
         ModNetworking.CHANNEL.send(PacketDistributor.PLAYER.with(() -> player),
                 new CharaDialogueS2CPacket(line, 1, duration, mode));
+    }
+
+    /** Read-only accessor for the presence selector. */
+    public static java.util.List<String> poolFor(CharaDialogueTrigger trigger) {
+        return LINES.get(trigger);
     }
 
     public static void speakCutscene(ServerPlayer player, CharaDialogueTrigger trigger, String fallback, int durationTicks) {

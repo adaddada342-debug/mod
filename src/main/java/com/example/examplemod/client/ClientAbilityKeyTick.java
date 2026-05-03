@@ -1,6 +1,7 @@
 package com.example.examplemod.client;
 
 import com.example.examplemod.Determinant;
+import com.example.examplemod.client.fx.ClientLodestoneVfxTest;
 import com.example.examplemod.client.input.ClientKeyHandler;
 import com.example.examplemod.network.CharaDevExplosionC2SPacket;
 import com.example.examplemod.network.CycleKnifeAbilityC2SPacket;
@@ -32,6 +33,12 @@ public final class ClientAbilityKeyTick {
         if (ClientKeyHandler.DEV_EXPLOSION_KEY != null) {
             while (ClientKeyHandler.DEV_EXPLOSION_KEY.consumeClick()) {
                 ModNetworking.CHANNEL.sendToServer(new CharaDevExplosionC2SPacket());
+            }
+        }
+
+        if (ClientKeyHandler.LODESTONE_TEST_KEY != null) {
+            while (ClientKeyHandler.LODESTONE_TEST_KEY.consumeClick()) {
+                ClientLodestoneVfxTest.trigger();
             }
         }
     }

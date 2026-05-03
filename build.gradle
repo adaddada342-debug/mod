@@ -94,6 +94,14 @@ dependencies {
     implementation fg.deobf("curse.maven:cmdcam-251244:6099081")
     implementation fg.deobf("curse.maven:creativecore-257814:6383884")
 
+    // Full personal-use cinematic/VFX stack. Keep these in Gradle, never as raw run/mods jars.
+    runtimeOnly fg.deobf("curse.maven:embeddium-908741:5681725")
+    runtimeOnly fg.deobf("curse.maven:oculus-581495:6020952")
+
     runtimeOnly fg.deobf("curse.maven:photon-871522:7501597")
     runtimeOnly fg.deobf("curse.maven:ldlib-626676:7339338")
+    runtimeOnly fg.deobf("curse.maven:lodestone-616457:5929869")
+
+    runtimeOnly fg.deobf("curse.maven:particular-reforged-1219053:6916904")
+    runtimeOnly fg.deobf("curse.maven:particle-rain-421897:7811551")
 }

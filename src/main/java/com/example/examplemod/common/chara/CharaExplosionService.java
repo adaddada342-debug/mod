@@ -24,9 +24,17 @@ public final class CharaExplosionService {
     private CharaExplosionService() {}
 
     public static void fireDeathRefusal(ServerLevel level, ServerPlayer owner) {
+        applyDeathRefusalGameplayOnly(level, owner);
+    }
+
+    public static void sendDeathRefusalCinematicVfx(ServerLevel level, Vec3 center) {
+        sendVfx(level, center, CharaExplosionS2CPacket.Kind.DEATH_REFUSAL, 34.0f, 1.12f, 220, 122);
+    }
+
+    public static void applyDeathRefusalGameplayOnly(ServerLevel level, ServerPlayer owner) {
+        if (level == null || owner == null) return;
         Vec3 center = owner.position().add(0.0D, owner.getBbHeight() * 0.45D, 0.0D);
         applyExplosionGameplay(level, owner, center, 22.0f, 90.0f, 3.2f, true);
-        sendVfx(level, center, CharaExplosionS2CPacket.Kind.DEATH_REFUSAL, 26.0f, 2.4f, 150);
         ModNetworking.sendImpactFxToTracking(level, center, 2.2f, 26, 3);
         level.playSound(null, center.x, center.y, center.z, SoundEvents.WITHER_SPAWN, SoundSource.PLAYERS, 2.0f, 0.45f);
         level.playSound(null, center.x, center.y, center.z, SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 3.2f, 0.62f);
@@ -40,6 +48,10 @@ public final class CharaExplosionService {
         if (owner != null) {
             CharaDialogueHandler.trySpeak(owner, CharaDialogueTrigger.DEV_DEBUG, true);
         }
+    }
+
+    public static void fireDevVisualTest(ServerLevel level, Vec3 center) {
+        sendVfx(level, center, CharaExplosionS2CPacket.Kind.DEV_TEST, 32.0f, 1.0f, 220, 122);
     }
 
     public static void fireVoidLine(ServerLevel level, ServerPlayer owner, Vec3 center, float radius, float damage) {
@@ -56,13 +68,19 @@ public final class CharaExplosionService {
 
     public static void sendVfx(ServerLevel level, Vec3 center, CharaExplosionS2CPacket.Kind kind,
                                float radius, float intensity, int durationTicks) {
+        sendVfx(level, center, kind, radius, intensity, durationTicks, -1);
+    }
+
+    public static void sendVfx(ServerLevel level, Vec3 center, CharaExplosionS2CPacket.Kind kind,
+                               float radius, float intensity, int durationTicks, int detonationTick) {
         if (level == null || center == null || kind == null) return;
         float safeRadius = Mth.clamp(radius, 1.0f, 64.0f);
         float safeIntensity = Mth.clamp(intensity, 0.05f, 4.0f);
-        int safeDuration = Mth.clamp(durationTicks, 20, 200);
+        int safeDuration = Mth.clamp(durationTicks, 20, 280);
+        int safeDetonationTick = detonationTick >= 0 ? Mth.clamp(detonationTick, 0, safeDuration) : -1;
         long seed = level.random.nextLong();
         CharaExplosionS2CPacket packet = new CharaExplosionS2CPacket(
-                kind, center.x, center.y, center.z, safeRadius, safeIntensity, safeDuration, seed
+                kind, center.x, center.y, center.z, safeRadius, safeIntensity, safeDuration, safeDetonationTick, seed
         );
         double maxSqr = TRACKING_DISTANCE * TRACKING_DISTANCE;
         for (ServerPlayer player : level.players()) {

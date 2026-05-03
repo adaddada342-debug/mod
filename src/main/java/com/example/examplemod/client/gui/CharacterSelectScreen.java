@@ -47,7 +47,7 @@ public class CharacterSelectScreen extends Screen {
     @Override
     public void render(GuiGraphics gui, int mouseX, int mouseY, float partialTick) {
         renderBackground(gui);
-        gui.fill(0, 0, width, height, 0xF5000000);
+        gui.fill(0, 0, width, height, ClientScreenOverlayGuard.cappedArgb(60, 0x000000));
 
         drawCentered(gui, "DETERMINANT", width / 2, 34, 0xFFFFFFFF);
         drawCentered(gui, "Choose who answers.", width / 2, 56, 0xFFB0B0B0);

@@ -1,6 +1,7 @@
 package com.example.examplemod.mob.client.hud;
 
 import com.example.examplemod.Determinant;
+import com.example.examplemod.client.gui.ClientScreenOverlayGuard;
 import com.example.examplemod.mob.capability.MobCapabilities;
 import com.example.examplemod.mob.client.fx.MobCinematicEffects;
 import net.minecraft.client.Minecraft;
@@ -83,6 +84,9 @@ public final class MobTransformationOverlay {
     }
 
     public static void render(GuiGraphics guiGraphics, float partialTick, int screenWidth, int screenHeight) {
+        if (ClientScreenOverlayGuard.suppressScreenOverlays()) {
+            return;
+        }
         if (hundredBurstTicksLeft <= 0 && !questionActive && questionEntryTicksLeft <= 0) {
             return;
         }
@@ -105,11 +109,11 @@ public final class MobTransformationOverlay {
         float progress = 1.0F - burst;
         float cinematicShock = MobCinematicEffects.getOverlayShock(partialTick);
         float flashAlpha = HUNDRED_FLASH_ALPHA * (0.20F + (0.80F * burst)) * overlayScale;
-        int flashColor = ((int) (flashAlpha * 255.0F) << 24) | 0x00F8FAFF;
+        int flashColor = (ClientScreenOverlayGuard.capAlpha((int) (flashAlpha * 255.0F)) << 24) | 0x00F8FAFF;
         guiGraphics.fill(0, 0, screenWidth, screenHeight, flashColor);
 
         int edgeSize = Math.min(screenWidth, screenHeight) / 8 + Mth.floor(burst * 18.0F) + Mth.floor(cinematicShock * 12.0F);
-        int edgeAlpha = Mth.clamp((int) ((26 + Mth.floor(burst * 58.0F) + Mth.floor(cinematicShock * 18.0F)) * overlayScale), 0, 142);
+        int edgeAlpha = ClientScreenOverlayGuard.capAlpha((int) ((26 + Mth.floor(burst * 58.0F) + Mth.floor(cinematicShock * 18.0F)) * overlayScale));
         int edgeColor = (edgeAlpha << 24) | 0x0018212F;
         guiGraphics.fill(0, 0, screenWidth, edgeSize, edgeColor);
         guiGraphics.fill(0, screenHeight - edgeSize, screenWidth, screenHeight, edgeColor);
@@ -137,11 +141,11 @@ public final class MobTransformationOverlay {
     private static void renderQuestionEntry(GuiGraphics guiGraphics, int screenWidth, int screenHeight, float partialTick, float overlayScale) {
         float entry = getQuestionEntryStrength(partialTick);
         float questionPhasePulse = MobCinematicEffects.getQuestionPhasePulse(partialTick);
-        int wash = ((int) (0.94F * entry * overlayScale * 255.0F) << 24) | 0x00010102;
+        int wash = (Mth.clamp((int) (0.94F * entry * overlayScale * 255.0F), 0, 90) << 24) | 0x00010102;
         guiGraphics.fill(0, 0, screenWidth, screenHeight, wash);
 
         int edgeInset = Math.max(18, Math.min(screenWidth, screenHeight) / 11);
-        int edgeAlpha = Mth.clamp((int) ((38 + Mth.floor(entry * 52.0F) + Mth.floor(questionPhasePulse * 14.0F)) * overlayScale), 0, 144);
+        int edgeAlpha = ClientScreenOverlayGuard.capAlpha((int) ((38 + Mth.floor(entry * 52.0F) + Mth.floor(questionPhasePulse * 14.0F)) * overlayScale));
         int edgeColor = (edgeAlpha << 24) | 0x00050506;
         guiGraphics.fill(0, 0, screenWidth, edgeInset, edgeColor);
         guiGraphics.fill(0, screenHeight - edgeInset, screenWidth, screenHeight, edgeColor);
@@ -174,7 +178,7 @@ public final class MobTransformationOverlay {
             case PRESSURE, NONE -> 0x00111113;
         };
 
-        int alpha = (int) ((QUESTION_DARK_ALPHA + (0.16F * layerStrength) + (phasePulse * 0.12F)) * overlayScale * 255.0F);
+        int alpha = Mth.clamp((int) ((QUESTION_DARK_ALPHA + (0.16F * layerStrength) + (phasePulse * 0.12F)) * overlayScale * 255.0F), 0, 90);
         guiGraphics.fill(0, 0, screenWidth, screenHeight, (alpha << 24) | darkRgb);
 
         int maxInset = Math.max(26, Math.min(screenWidth, screenHeight) / 6);

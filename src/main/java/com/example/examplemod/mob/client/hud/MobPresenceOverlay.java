@@ -1,6 +1,7 @@
 package com.example.examplemod.mob.client.hud;
 
 import com.example.examplemod.Determinant;
+import com.example.examplemod.client.gui.ClientScreenOverlayGuard;
 import com.example.examplemod.mob.capability.IMobPlayerData;
 import com.example.examplemod.mob.capability.MobCapabilities;
 import com.example.examplemod.mob.capability.MobPowerMode;
@@ -70,6 +71,9 @@ public final class MobPresenceOverlay {
     }
 
     public static void render(GuiGraphics guiGraphics, float partialTick, int screenWidth, int screenHeight) {
+        if (ClientScreenOverlayGuard.suppressScreenOverlays()) {
+            return;
+        }
         if (!active) {
             return;
         }
@@ -196,7 +200,7 @@ public final class MobPresenceOverlay {
 
     private static int getEdgeAlpha(float composite, float pulse, float motionPulse, float cinematicShock) {
         if (questionMode) {
-            return Mth.clamp((int) (48.0F + (composite * 38.0F) + (pulse * 14.0F) + (cinematicShock * 18.0F)), 0, 126);
+            return ClientScreenOverlayGuard.capAlpha((int) (48.0F + (composite * 38.0F) + (pulse * 14.0F) + (cinematicShock * 18.0F)));
         }
         if (hundredMode) {
             return Mth.clamp((int) (18.0F + (composite * 44.0F) + (motionPulse * 8.0F) + (pulse * 18.0F) + (cinematicShock * 16.0F)), 0, 104);

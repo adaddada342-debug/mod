@@ -1,10 +1,9 @@
 package com.example.examplemod.network;
 
 import com.example.examplemod.common.chara.CharaExplosionService;
+import com.example.examplemod.common.combat.DeathRefusalHandler;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.network.NetworkEvent;
 
@@ -27,11 +26,9 @@ public record CharaDevExplosionC2SPacket() {
             boolean allowed = player.hasPermissions(2)
                     || (player.getServer() != null && player.getServer().isSingleplayerOwner(player.getGameProfile()));
             if (!allowed) return;
-            Vec3 eye = player.getEyePosition();
-            Vec3 end = eye.add(player.getLookAngle().scale(18.0D));
-            HitResult hit = player.level().clip(new ClipContext(eye, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
-            Vec3 center = hit.getType() == HitResult.Type.MISS ? eye.add(player.getLookAngle().scale(8.0D)) : hit.getLocation();
-            CharaExplosionService.fireGenericTest(player.serverLevel(), player, center, 14.0f);
+            if (DeathRefusalHandler.isSequenceActive(player)) return;
+            Vec3 center = player.position().add(0.0D, 1.5D, 0.0D);
+            CharaExplosionService.fireDevVisualTest(player.serverLevel(), center);
         });
         context.setPacketHandled(true);
     }

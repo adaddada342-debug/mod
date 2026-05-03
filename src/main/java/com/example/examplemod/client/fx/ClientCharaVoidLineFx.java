@@ -30,12 +30,16 @@ public final class ClientCharaVoidLineFx {
     public static void trigger(CharaVoidLineFxS2CPacket packet) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null || packet == null) return;
-        Vec3 mid = new Vec3(packet.ax(), packet.ay(), packet.az()).add(packet.bx(), packet.by(), packet.bz()).scale(0.5D);
+        Vec3 start = new Vec3(packet.ax(), packet.ay(), packet.az());
+        Vec3 end = new Vec3(packet.bx(), packet.by(), packet.bz());
+        Vec3 mid = start.add(end).scale(0.5D);
         double dist = mc.player.position().distanceTo(mid);
         int lod = dist < 48.0D ? 3 : dist < 96.0D ? 2 : 1;
         if (dist > 144.0D) return;
         while (ACTIVE.size() > 3) ACTIVE.remove(0);
         ACTIVE.add(new VoidLineInstance(packet, lod));
+        ClientCharaCinematicVfx.playCharaCutLine(start, end, packet.width(),
+                packet.chargeTicks() + packet.burstTicks() + 78, packet.chargeTicks(), packet.seed(), packet.power());
     }
 
     @SubscribeEvent
@@ -97,19 +101,22 @@ public final class ClientCharaVoidLineFx {
             } else {
                 int burstAge = age - chargeTicks;
                 float u = Math.min(1.0f, burstAge / (float) burstTicks);
-                int centers = Math.max(10, (int) Math.min(44, len * (0.8D + lod * 0.35D)));
-                double shell = (0.6D + power * 3.8D) * (1.0D - Math.pow(1.0D - u, 3.0D));
+                int centers = Math.max(8, (int) Math.min(36, len * (0.55D + lod * 0.22D)));
+                Vec3 right = dir.cross(new Vec3(0.0D, 1.0D, 0.0D));
+                if (right.lengthSqr() < 0.001D) right = new Vec3(1.0D, 0.0D, 0.0D);
+                right = right.normalize();
                 for (int c = 0; c < centers; c++) {
                     double t = c / (double) Math.max(1, centers - 1);
                     Vec3 center = a.add(dir.scale(len * t));
-                    for (int i = 0; i < lod * 4; i++) {
-                        Vec3 normal = randomUnit(random);
-                        Vec3 p = center.add(normal.scale(shell + random.nextDouble() * width));
+                    for (int i = 0; i < lod * 3; i++) {
+                        double side = (random.nextDouble() - 0.5D) * (width * 10.0D + power * 0.85D);
+                        double y = (random.nextDouble() - 0.25D) * (1.2D + power * 1.6D) * (1.0D - u * 0.35D);
+                        Vec3 p = center.add(right.scale(side)).add(0.0D, y, 0.0D);
                         mc.level.addParticle(random.nextFloat() < 0.25f ? RED_FLASH : RED_CORE,
                                 p.x, p.y, p.z,
-                                normal.x * 0.03D, normal.y * 0.03D, normal.z * 0.03D);
+                                right.x * Math.signum(side) * 0.025D, 0.05D + random.nextDouble() * 0.04D, right.z * Math.signum(side) * 0.025D);
                     }
-                    if ((c & 3) == 0) {
+                    if ((c & 5) == 0) {
                         mc.level.addParticle(ParticleTypes.SMOKE, center.x, center.y, center.z, 0.0D, 0.04D, 0.0D);
                     }
                 }
@@ -117,12 +124,5 @@ public final class ClientCharaVoidLineFx {
             age++;
         }
 
-        private Vec3 randomUnit(RandomSource random) {
-            Vec3 v = new Vec3(random.nextDouble() * 2.0D - 1.0D,
-                    random.nextDouble() * 2.0D - 1.0D,
-                    random.nextDouble() * 2.0D - 1.0D);
-            if (v.lengthSqr() < 0.0001D) return new Vec3(0, 1, 0);
-            return v.normalize();
-        }
     }
 }

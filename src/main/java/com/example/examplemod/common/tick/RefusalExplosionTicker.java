@@ -1,10 +1,7 @@
 package com.example.examplemod.common.tick;
 
 import com.example.examplemod.Determinant;
-import com.example.examplemod.common.chara.CharaDialogueHandler;
-import com.example.examplemod.common.chara.CharaDialogueTrigger;
 import com.example.examplemod.common.combat.DeathRefusalHandler;
-import com.example.examplemod.entity.vfx.DeathRefusalVfxEntity;
 import com.example.examplemod.network.ModNetworking;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -55,22 +52,16 @@ public final class RefusalExplosionTicker {
         player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 8, 4, false, false));
         player.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 8, 0, false, false));
 
-        if (t == 40) {
-            CharaDialogueHandler.speakCutscene(player, CharaDialogueTrigger.DEATH_REFUSAL_START,
-                    "That result is rejected.", 55);
+        if (t == DeathRefusalHandler.CINEMATIC_START_TICK) {
+            DeathRefusalHandler.sendCinematicVfx(player);
         } else if (t == DeathRefusalHandler.MERGE_TICK) {
             float targetHealth = Math.max(player.getHealth(), player.getMaxHealth() * 0.40f);
             player.setHealth(Math.min(player.getMaxHealth(), targetHealth));
-            stabilizeVfxEntity(player);
-            CharaDialogueHandler.speakCutscene(player, CharaDialogueTrigger.DEATH_REFUSAL_RISE,
-                    "Everything returns to the point.", 65);
-        } else if (t == 155) {
-            CharaDialogueHandler.speakCutscene(player, CharaDialogueTrigger.DEATH_REFUSAL_RISE,
-                    "The correction is almost complete.", 45);
-        } else if (t == DeathRefusalHandler.EXPLOSION_DELAY) {
-            DeathRefusalHandler.triggerExplosion(player);
-            startShockwaveVfxEntity(player);
-        } else if (t == 205) {
+        } else if (t == DeathRefusalHandler.GAMEPLAY_DETONATION_TICK) {
+            DeathRefusalHandler.applyGameplayDetonation(player);
+        } else if (t == DeathRefusalHandler.OVERRIDE_START_TICK) {
+            DeathRefusalHandler.startOverride(player);
+        } else if (t == 220) {
             ModNetworking.sendCinematicSubtitle(player, "", 1, 0);
         } else if (t >= DeathRefusalHandler.CUTSCENE_DURATION) {
             ModNetworking.sendForceLook(player, false, 0f, 0f);
@@ -92,21 +83,4 @@ public final class RefusalExplosionTicker {
         DeathRefusalHandler.setAfter(player, after);
     }
 
-    private static void stabilizeVfxEntity(ServerPlayer player) {
-        DeathRefusalVfxEntity vfx = DeathRefusalHandler.getVfxEntity(player);
-        if (vfx != null) {
-            vfx.stabilize();
-        } else {
-            DeathRefusalHandler.clearVfxId(player);
-        }
-    }
-
-    private static void startShockwaveVfxEntity(ServerPlayer player) {
-        DeathRefusalVfxEntity vfx = DeathRefusalHandler.getVfxEntity(player);
-        if (vfx != null) {
-            vfx.startShockwave();
-        } else {
-            DeathRefusalHandler.clearVfxId(player);
-        }
-    }
 }

@@ -1,6 +1,7 @@
 package com.example.examplemod.network;
 
 import com.example.examplemod.client.gui.CinematicCutdownOverlay;
+import com.example.examplemod.client.gui.ClientScreenOverlayGuard;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraftforge.network.NetworkEvent;
 
@@ -19,7 +20,7 @@ public record CinematicBarsS2CPacket(int durationTicks) {
     public static void handle(CinematicBarsS2CPacket msg, Supplier<NetworkEvent.Context> ctx) {
         ctx.get().enqueueWork(() -> {
             if (msg.durationTicks <= 0) CinematicCutdownOverlay.stopBars();
-            else CinematicCutdownOverlay.startBars(msg.durationTicks);
+            else if (!ClientScreenOverlayGuard.suppressScreenOverlays()) CinematicCutdownOverlay.startBars(msg.durationTicks);
         });
         ctx.get().setPacketHandled(true);
     }

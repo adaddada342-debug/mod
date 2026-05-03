@@ -86,7 +86,7 @@ public final class NowPlayingPopup {
         int x = (int) lerp(-width - 10, targetX, slideT);
 
         // Colors with alpha
-        int bg = withAlpha(0xFF000000, (int) (alpha * 170));      // background
+        int bg = withAlpha(0xFF000000, (int) (alpha * 120));      // background
         int border = withAlpha(0xFFFFFFFF, (int) (alpha * 80));   // border
         int text1 = withAlpha(0xFFFFFFFF, (int) (alpha * 255));   // title
         int text2 = withAlpha(0xFFE0E0E0, (int) (alpha * 240));   // artist
@@ -108,7 +108,7 @@ public final class NowPlayingPopup {
         float prog = clamp01(age / (float) durationMs);
         int barH = 2;
         int barW = (int) (width * prog);
-        int barColor = withAlpha(0xFFFFFFFF, (int) (alpha * 140));
+        int barColor = withAlpha(0xFFFFFFFF, (int) (alpha * 120));
         gg.fill(x, y + height - barH, x + barW, y + height, barColor);
     }
 

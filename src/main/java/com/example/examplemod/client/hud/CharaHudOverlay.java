@@ -2,6 +2,7 @@ package com.example.examplemod.client.hud;
 
 import com.example.examplemod.Determinant;
 import com.example.examplemod.client.character.ClientCharacterState;
+import com.example.examplemod.client.gui.ClientScreenOverlayGuard;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
@@ -49,14 +50,14 @@ public final class CharaHudOverlay {
         int y = 10;
         int w = 178;
         int h = ClientCharacterState.absoluteTicks() > 0 ? 72 : 52;
-        gui.fill(x, y, x + w, y + h, 0xCC000000);
+        gui.fill(x, y, x + w, y + h, 0x78000000);
         gui.fill(x, y, x + w, y + 1, 0xFFFF2020);
         gui.fill(x, y + h - 1, x + w, y + h, 0xFF661010);
         gui.fill(x, y, x + 1, y + h, 0xFF661010);
         gui.fill(x + w - 1, y, x + w, y + h, 0xFF661010);
 
         int determination = ClientCharacterState.determination();
-        String label = determination >= 100 ? "DETERMINATION: ABSOLUTE" : "DETERMINATION";
+        String label = determination >= 100 ? "DETERMINATION: OVERRIDE" : "DETERMINATION";
         int pulse = determination >= 80 ? ((mc.player.tickCount / 5) & 1) * 0x00202020 : 0;
         gui.drawString(mc.font, Component.literal(label), x + 9, y + 8, 0xFFFFFFFF | pulse, false);
 
@@ -78,14 +79,16 @@ public final class CharaHudOverlay {
         if (absolute > 0) {
             int seconds = (absolute + 19) / 20;
             String time = String.format("%02d:%02d", seconds / 60, seconds % 60);
-            gui.drawString(mc.font, Component.literal("ABSOLUTE MODE"), x + 9, y + 52, 0xFFFF4040, false);
+            gui.drawString(mc.font, Component.literal("OVERRIDE"), x + 9, y + 52, 0xFFFF4040, false);
             gui.drawString(mc.font, Component.literal("CORRECTION WINDOW: " + time), x + 9, y + 62, 0xFFFFFFFF, false);
         }
     }
 
     private static void renderAbsoluteIntro(GuiGraphics gui, Minecraft mc, int width, int height) {
-        int alpha = Math.min(210, 80 + ClientCharacterState.absoluteIntroTicks() * 3);
-        gui.fill(0, 0, width, height, (alpha << 24));
+        int alpha = ClientScreenOverlayGuard.capAlpha(55 + ClientCharacterState.absoluteIntroTicks());
+        if (!ClientScreenOverlayGuard.disableAllScreenOverlays) {
+            gui.fill(0, 0, width, height, (alpha << 24));
+        }
         drawCentered(gui, mc, "Chara Dreemurr.", width / 2, height / 2 - 28, 0xFFFFFFFF);
         drawCentered(gui, mc, "ATK ???   DEF ???   HP !!!", width / 2, height / 2 - 8, 0xFFFF3030);
         drawCentered(gui, mc, "The first fallen human, and the last fallen demon.", width / 2, height / 2 + 14, 0xFFE8E8E8);

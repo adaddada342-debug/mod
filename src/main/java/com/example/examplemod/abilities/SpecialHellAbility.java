@@ -227,7 +227,6 @@ public class SpecialHellAbility {
 
                         int typeDuration = VOICE_LINE.length() * TYPE_TICKS_PER_CHAR;
                         int barsTicks = typeDuration + CINEMATIC_HOLD_TICKS + 10;
-                        ModNetworking.sendCinematicBars(caster, barsTicks);
                         ModNetworking.sendCinematicSubtitle(caster, VOICE_LINE, TYPE_TICKS_PER_CHAR, barsTicks);
                         ModNetworking.sendCinematicInputLock(caster, barsTicks);
 
@@ -240,6 +239,9 @@ public class SpecialHellAbility {
                                 92.0,
                                 0
                         );
+                        ModNetworking.sendCharaSpecialHellFxToTracking(level, center, 68.0f,
+                                FADE_IN_TICKS + typeDuration + CINEMATIC_HOLD_TICKS + AFTER_TELEPORT_DELAY_TICKS + ERUPT_HOLD_TICKS + 130,
+                                FADE_IN_TICKS + typeDuration + CINEMATIC_HOLD_TICKS + AFTER_TELEPORT_DELAY_TICKS);
                     }
 
                 } else {
@@ -287,7 +289,6 @@ public class SpecialHellAbility {
 
                 ModNetworking.sendForceLook(caster, false, 0.0f, 0.0f);
 
-                ModNetworking.sendCinematicBars(caster, 0);
                 ModNetworking.sendCinematicSubtitle(caster, "", 1, 0);
 
                 Vec3 look = caster.getLookAngle();
@@ -454,7 +455,6 @@ public class SpecialHellAbility {
 
         CmdCamUtil.stop(level.getServer(), caster);
 
-        ModNetworking.sendCinematicBars(caster, 0);
         ModNetworking.sendCinematicSubtitle(caster, "", 1, 0);
 
         stopSoundFor(caster, ModSounds.SPECIAL_HELL_AMBIENCE.get(), SoundSource.PLAYERS);

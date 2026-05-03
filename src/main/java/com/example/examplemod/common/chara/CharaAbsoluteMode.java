@@ -32,9 +32,9 @@ public final class CharaAbsoluteMode {
     public static void start(ServerPlayer player) {
         if (player == null || !PlayerCharacterState.isChara(player)) return;
         player.getPersistentData().putInt(TAG_ABSOLUTE_TICKS, DEFAULT_TICKS);
-        CharaStyleHandler.setStyle(player, CharaStyleHandler.MAX_STYLE, "ABSOLUTE");
+        CharaStyleHandler.setStyle(player, CharaStyleHandler.MAX_STYLE, "OVERRIDE");
         ModNetworking.sendCharacterState(player, false);
-        ModNetworking.sendCharaDetermination(player, CharaStyleHandler.MAX_STYLE, "ABSOLUTE");
+        ModNetworking.sendCharaDetermination(player, CharaStyleHandler.MAX_STYLE, "OVERRIDE");
     }
 
     public static void stop(ServerPlayer player) {
@@ -56,16 +56,7 @@ public final class CharaAbsoluteMode {
         applyBuffs(player);
         applyLocalTimeSlow(player);
 
-        int pulseCd = data.getInt(TAG_RESET_PULSE_CD);
-        if (pulseCd > 0) {
-            data.putInt(TAG_RESET_PULSE_CD, pulseCd - 1);
-        } else {
-            if (tryResetPulse(player, 0.35f)) {
-                data.putInt(TAG_RESET_PULSE_CD, 45);
-            } else {
-                data.putInt(TAG_RESET_PULSE_CD, 12);
-            }
-        }
+        data.remove(TAG_RESET_PULSE_CD);
 
         ticks--;
         if (ticks <= 0) {

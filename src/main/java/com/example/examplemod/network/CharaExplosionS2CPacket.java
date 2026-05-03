@@ -6,13 +6,23 @@ import net.minecraftforge.network.NetworkEvent;
 import java.util.function.Supplier;
 
 public record CharaExplosionS2CPacket(Kind kind, double x, double y, double z,
-                                      float radius, float intensity, int durationTicks, long seed) {
+                                      float radius, float intensity, int durationTicks, int detonationTick, long seed) {
 
     public enum Kind {
         DEATH_REFUSAL,
         SPECIAL_HELL,
         VOID_LINE,
-        GENERIC_TEST
+        GENERIC_TEST,
+        DEV_TEST
+    }
+
+    public CharaExplosionS2CPacket(Kind kind, double x, double y, double z,
+                                   float radius, float intensity, int durationTicks, long seed) {
+        this(kind, x, y, z, radius, intensity, durationTicks, defaultDetonationTick(kind), seed);
+    }
+
+    private static int defaultDetonationTick(Kind kind) {
+        return kind == Kind.DEV_TEST || kind == Kind.DEATH_REFUSAL ? 122 : -1;
     }
 
     public static void encode(CharaExplosionS2CPacket msg, FriendlyByteBuf buf) {
@@ -22,7 +32,8 @@ public record CharaExplosionS2CPacket(Kind kind, double x, double y, double z,
         buf.writeDouble(msg.z);
         buf.writeFloat(Math.max(1.0f, Math.min(64.0f, msg.radius)));
         buf.writeFloat(Math.max(0.05f, Math.min(4.0f, msg.intensity)));
-        buf.writeVarInt(Math.max(20, Math.min(200, msg.durationTicks)));
+        buf.writeVarInt(Math.max(20, Math.min(280, msg.durationTicks)));
+        buf.writeVarInt(msg.detonationTick);
         buf.writeLong(msg.seed);
     }
 
@@ -34,6 +45,7 @@ public record CharaExplosionS2CPacket(Kind kind, double x, double y, double z,
                 buf.readDouble(),
                 buf.readFloat(),
                 buf.readFloat(),
+                buf.readVarInt(),
                 buf.readVarInt(),
                 buf.readLong()
         );
