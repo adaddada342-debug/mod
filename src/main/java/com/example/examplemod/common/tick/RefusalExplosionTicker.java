@@ -67,6 +67,9 @@ public final class RefusalExplosionTicker {
         } else if (t == 155) {
             CharaDialogueHandler.speakCutscene(player, CharaDialogueTrigger.DEATH_REFUSAL_RISE,
                     "The correction is almost complete.", 45);
+        } else if (t == 10) {
+            com.example.examplemod.common.chara.CharaExplosionService.sendVfx(level, player.position().add(0.0D, player.getBbHeight() * 0.45D, 0.0D),
+                    com.example.examplemod.network.CharaExplosionS2CPacket.Kind.DEATH_REFUSAL, 160.0f, 36.0f, 2.4f, 10, 56, 150);
         } else if (t == DeathRefusalHandler.EXPLOSION_DELAY) {
             DeathRefusalHandler.triggerExplosion(player);
             startShockwaveVfxEntity(player);

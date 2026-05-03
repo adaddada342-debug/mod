@@ -43,9 +43,9 @@ public final class DeathRefusalHandler {
     private static final String SUB_1 = "dr_sub_1";
     private static final String SUB_2 = "dr_sub_2";
 
-    public static final int EXPLOSION_DELAY = 178;
-    public static final int CUTSCENE_DURATION = 240;
-    public static final int MERGE_TICK = 110;
+    public static final int EXPLOSION_DELAY = 66;
+    public static final int CUTSCENE_DURATION = 110;
+    public static final int MERGE_TICK = 40;
 
     public static final int ULT_TICKS = 20 * 120;
     public static final int AFTER_TICKS = 20 * 45;
@@ -95,8 +95,7 @@ public final class DeathRefusalHandler {
 
         player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, CUTSCENE_DURATION, 4, false, false));
         player.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, CUTSCENE_DURATION, 0, false, false));
-        player.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 30, 0, false, false));
-
+        
         player.level().playSound(null, player.blockPosition(), SoundEvents.WITHER_SPAWN, SoundSource.PLAYERS, 1.0f, 0.6f);
         player.level().playSound(null, player.blockPosition(), ModSounds.DEATH_REFUSAL_THEME.get(), SoundSource.PLAYERS, 0.8f, 1.0f);
     }

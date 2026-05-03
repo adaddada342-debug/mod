@@ -105,7 +105,7 @@ public class VoidLineTrailTicker {
                 // Instant whole-line flash cue. Chara clients receive structured VFX packets instead.
                 if (PlayerCharacterState.isChara(player)) {
                     CharaExplosionService.sendVfx(level, mid, CharaExplosionS2CPacket.Kind.VOID_LINE,
-                            (float) Math.min(24.0D, data.getDouble("det_voidline_detonate_radius")), power, 100);
+                            72.0f, (float) Math.min(24.0D, data.getDouble("det_voidline_detonate_radius")), power, 8, 34, 100);
                     CharaDialogueHandler.trySpeak(player, CharaDialogueTrigger.VOID_LINE_DETONATE);
                 } else {
                     impactLineFlash(level, a, b, power);
