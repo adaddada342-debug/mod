@@ -113,15 +113,9 @@ public class DeterminantCommands {
                         .then(Commands.literal("explosion")
                                 .requires(source -> source.hasPermission(2))
                                 .then(Commands.literal("test")
-                                        .then(Commands.argument("radius", IntegerArgumentType.integer(4, 32))
-                                                .executes(ctx -> {
-                                                    ServerPlayer player = ctx.getSource().getPlayerOrException();
-                                                    int radius = IntegerArgumentType.getInteger(ctx, "radius");
-                                                    Vec3 center = player.getEyePosition().add(player.getLookAngle().scale(8.0D));
-                                                    CharaExplosionService.fireGenericTest(player.serverLevel(), player, center, radius);
-                                                    ctx.getSource().sendSuccess(() -> Component.literal("Spawned test explosion radius " + radius), false);
-                                                    return radius;
-                                                }))))
+                                        .executes(ctx -> spawnTest(ctx.getSource().getPlayerOrException(), 128))
+                                        .then(Commands.argument("visualRadius", IntegerArgumentType.integer(96, 160))
+                                                .executes(ctx -> spawnTest(ctx.getSource().getPlayerOrException(), IntegerArgumentType.getInteger(ctx, "visualRadius")))))
                         .then(Commands.literal("style")
                                 .requires(source -> source.hasPermission(2))
                                 .then(Commands.literal("set")
@@ -161,6 +155,12 @@ public class DeterminantCommands {
     private static void setLove(ServerPlayer player, int value) {
         if (value < 0) value = 0;
         PlayerLVHandler.setLV(player, value);
+    }
+
+    private static int spawnTest(ServerPlayer player, int radius) {
+        Vec3 center = player.getEyePosition().add(player.getLookAngle().scale(16.0D));
+        CharaExplosionService.fireGenericTest(player.serverLevel(), player, center, radius);
+        return radius;
     }
 
     private static int addLove(ServerPlayer player, int delta) {

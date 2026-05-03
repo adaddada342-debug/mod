@@ -25,8 +25,8 @@ public final class CharaExplosionService {
 
     public static void fireDeathRefusal(ServerLevel level, ServerPlayer owner) {
         Vec3 center = owner.position().add(0.0D, owner.getBbHeight() * 0.45D, 0.0D);
-        applyExplosionGameplay(level, owner, center, 22.0f, 90.0f, 3.2f, true);
-        sendVfx(level, center, CharaExplosionS2CPacket.Kind.DEATH_REFUSAL, 26.0f, 2.4f, 150);
+        applyExplosionGameplay(level, owner, center, 34.0f, 90.0f, 3.2f, true);
+        sendVfx(level, center, CharaExplosionS2CPacket.Kind.DEATH_REFUSAL, 160.0f, 34.0f, 2.4f, 10, 56, 150);
         ModNetworking.sendImpactFxToTracking(level, center, 2.2f, 26, 3);
         level.playSound(null, center.x, center.y, center.z, SoundEvents.WITHER_SPAWN, SoundSource.PLAYERS, 2.0f, 0.45f);
         level.playSound(null, center.x, center.y, center.z, SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 3.2f, 0.62f);
@@ -34,8 +34,8 @@ public final class CharaExplosionService {
     }
 
     public static void fireGenericTest(ServerLevel level, ServerPlayer owner, Vec3 center, float radius) {
-        float safeRadius = Mth.clamp(radius, 4.0f, 32.0f);
-        sendVfx(level, center, CharaExplosionS2CPacket.Kind.GENERIC_TEST, safeRadius, 1.0f, 130);
+        float safeRadius = Mth.clamp(radius, 96.0f, 160.0f);
+        sendVfx(level, center, CharaExplosionS2CPacket.Kind.GENERIC_TEST, safeRadius, 0.0f, 1.2f, 10, 56, 140);
         ModNetworking.sendImpactFxToTracking(level, center, 1.0f, 12, 2);
         if (owner != null) {
             CharaDialogueHandler.trySpeak(owner, CharaDialogueTrigger.DEV_DEBUG, true);
@@ -44,25 +44,28 @@ public final class CharaExplosionService {
 
     public static void fireVoidLine(ServerLevel level, ServerPlayer owner, Vec3 center, float radius, float damage) {
         applyExplosionGameplay(level, owner, center, Mth.clamp(radius, 4.0f, 24.0f), damage, 1.5f, false);
-        sendVfx(level, center, CharaExplosionS2CPacket.Kind.VOID_LINE, radius, 1.35f, 95);
+        sendVfx(level, center, CharaExplosionS2CPacket.Kind.VOID_LINE, Math.max(radius * 2.4f, 64.0f), Mth.clamp(radius, 4.0f, 24.0f), 1.35f, 8, 34, 100);
         ModNetworking.sendImpactFxToTracking(level, center, 1.35f, 14, 2);
         CharaDialogueHandler.trySpeak(owner, CharaDialogueTrigger.VOID_LINE_DETONATE);
     }
 
     public static void sendSpecialHellVfx(ServerLevel level, Vec3 center) {
-        sendVfx(level, center, CharaExplosionS2CPacket.Kind.SPECIAL_HELL, 18.0f, 1.75f, 130);
+        sendVfx(level, center, CharaExplosionS2CPacket.Kind.SPECIAL_HELL, 96.0f, 18.0f, 1.75f, 10, 50, 130);
         ModNetworking.sendImpactFxToTracking(level, center, 1.75f, 18, 2);
     }
 
     public static void sendVfx(ServerLevel level, Vec3 center, CharaExplosionS2CPacket.Kind kind,
-                               float radius, float intensity, int durationTicks) {
+                               float visualRadius, float gameplayRadius, float intensity,
+                               int prechargeTicks, int detonationTick, int durationTicks) {
         if (level == null || center == null || kind == null) return;
-        float safeRadius = Mth.clamp(radius, 1.0f, 64.0f);
+        float safeVisual = Mth.clamp(visualRadius, 1.0f, 240.0f);
+        float safeGameplay = Mth.clamp(gameplayRadius, 0.0f, 64.0f);
         float safeIntensity = Mth.clamp(intensity, 0.05f, 4.0f);
         int safeDuration = Mth.clamp(durationTicks, 20, 200);
         long seed = level.random.nextLong();
         CharaExplosionS2CPacket packet = new CharaExplosionS2CPacket(
-                kind, center.x, center.y, center.z, safeRadius, safeIntensity, safeDuration, seed
+                kind, center.x, center.y, center.z, safeVisual, safeGameplay, safeIntensity,
+                Mth.clamp(prechargeTicks, 0, 80), Mth.clamp(detonationTick, 8, 160), safeDuration, seed
         );
         double maxSqr = TRACKING_DISTANCE * TRACKING_DISTANCE;
         for (ServerPlayer player : level.players()) {

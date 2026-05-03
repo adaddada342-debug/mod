@@ -54,19 +54,9 @@ public final class CharaAbsoluteMode {
         if (ticks <= 0) return;
 
         applyBuffs(player);
-        applyLocalTimeSlow(player);
+        if ((player.tickCount % 5) == 0) applyLocalTimeSlow(player);
 
-        int pulseCd = data.getInt(TAG_RESET_PULSE_CD);
-        if (pulseCd > 0) {
-            data.putInt(TAG_RESET_PULSE_CD, pulseCd - 1);
-        } else {
-            if (tryResetPulse(player, 0.35f)) {
-                data.putInt(TAG_RESET_PULSE_CD, 45);
-            } else {
-                data.putInt(TAG_RESET_PULSE_CD, 12);
-            }
-        }
-
+        
         ticks--;
         if (ticks <= 0) {
             stop(player);
@@ -121,7 +111,7 @@ public final class CharaAbsoluteMode {
             hit = true;
         }
         if (hit) {
-            CharaExplosionService.sendVfx(level, center, com.example.examplemod.network.CharaExplosionS2CPacket.Kind.GENERIC_TEST, 5.5f, 0.42f, 65);
+            CharaExplosionService.sendVfx(level, center, com.example.examplemod.network.CharaExplosionS2CPacket.Kind.GENERIC_TEST, 32.0f, 0.0f, 0.42f, 4, 20, 65);
         }
         return hit;
     }

@@ -30,8 +30,8 @@ public record CharaDevExplosionC2SPacket() {
             Vec3 eye = player.getEyePosition();
             Vec3 end = eye.add(player.getLookAngle().scale(18.0D));
             HitResult hit = player.level().clip(new ClipContext(eye, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
-            Vec3 center = hit.getType() == HitResult.Type.MISS ? eye.add(player.getLookAngle().scale(8.0D)) : hit.getLocation();
-            CharaExplosionService.fireGenericTest(player.serverLevel(), player, center, 14.0f);
+            Vec3 center = hit.getType() == HitResult.Type.MISS ? eye.add(player.getLookAngle().scale(16.0D)) : hit.getLocation();
+            CharaExplosionService.fireGenericTest(player.serverLevel(), player, center, 128.0f);
         });
         context.setPacketHandled(true);
     }
